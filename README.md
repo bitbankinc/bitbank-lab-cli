@@ -250,7 +250,7 @@ profile を 1 つも登録していない環境では、従来通り `BITBANK_AP
 | `withdrawal-accounts` | 出金先一覧 | `withdrawal-accounts --asset=btc` |
 | `withdrawal-history` | 出金履歴 | `withdrawal-history --asset=btc` |
 | `margin-status` | 証拠金ステータス | `margin-status` |
-| `margin-positions` | ポジション情報 | `margin-positions --pair=btc_jpy` |
+| `margin-positions` | 信用の建玉（`locked_amount` 付き。返済可能数量 = `open_amount` − `locked_amount`。建玉が無い向きも `open_amount` 0 の行で返る。`--pair` は CLI 側の絞り込み） | `margin-positions --pair=btc_jpy` |
 
 > `trade-history --all` / `trade-history-all` は自動でページングします。
 > 既定の上限は `--max-pages=1000`（API 仕様変更などで無限化しないための
@@ -266,13 +266,14 @@ Trade コマンドは `bitbank trade <subcommand>` の形で呼び出します�
 
 | コマンド | 説明 | 使用例 |
 |---------|------|--------|
-| `trade create-order` | 新規注文 | `trade create-order --pair=btc_jpy --side=buy --type=limit --price=9000000 --amount=0.001` |
+| `trade create-order` | 新規注文（現物） | `trade create-order --pair=btc_jpy --side=buy --type=limit --price=9000000 --amount=0.001` |
+| `trade create-margin-order` | 信用の新規建て・返済（`--position-side` 必須。dry-run に操作ラベル） | `trade create-margin-order --pair=btc_jpy --side=buy --position-side=long --type=limit --price=9000000 --amount=0.001` |
 | `trade cancel-order` | 注文キャンセル | `trade cancel-order --pair=btc_jpy --order-id=123` |
 | `trade cancel-orders` | 一括キャンセル | `trade cancel-orders --pair=btc_jpy --order-ids=1,2,3` |
 | `trade confirm-deposits` | 入金確認 | `trade confirm-deposits --id=456` |
 | `trade confirm-deposits-all` | 全入金確認 | `trade confirm-deposits-all` |
 
-> Trade コマンドは `--execute` を付けない限り API を叩きません（ドライラン）。さらに `--execute` 単独でも POST には到達せず、コマンドごとの固定フレーズを `--confirm=<phrase>` で渡す**二段確認**が必須です（例: `--confirm=I-UNDERSTAND-CREATE-ORDER`）。フレーズ一覧は [`.claude/rules/trading-safety.md`](.claude/rules/trading-safety.md) を参照してください。サブコマンド一覧は `bitbank trade` で表示できます。
+> Trade コマンドは `--execute` を付けない限り API を叩きません（ドライラン）。さらに `--execute` 単独でも POST には到達せず、コマンドごとの固定フレーズを `--confirm=<phrase>` で渡す**二段確認**が必須です（例: `--confirm=I-UNDERSTAND-CREATE-ORDER`）。フレーズ一覧は [`.claude/rules/trading-safety.md`](.claude/rules/trading-safety.md) を参照してください。信用の注文（`trade create-margin-order`）は現物と別のフレーズ（`I-UNDERSTAND-CREATE-MARGIN-ORDER`）で、ドライランの先頭に「ロング返済（sell × long）」のような操作ラベルが出ます。手数料・利息の見積りは出さず、信用対応ペアや新規建て可能額も確かめないので、事前に `margin-status` で確認してください（手順は [`docs/botter-runbook.md`](docs/botter-runbook.md) 段階 3）。サブコマンド一覧は `bitbank trade` で表示できます。
 >
 > Trade コマンド（POST）はネットワーク例外・タイムアウト・5xx でも自動再送しません（二重実行防止）。失敗が返った場合は再実行する前に `active-orders` / `trade-history` / `assets` で実際の状態を確認してください。
 >

@@ -330,8 +330,9 @@ CLI を呼ぶときは必ず `--format=json --machine` を付ける（共通規�
   private の `margin-status`（API キーが要る）で確認するよう案内する
 - **ずれは強制決済が早く起きる側。** 追証・強制決済の判定と決済は 1 分足の不利な極値
   （ロングは安値、ショートは高値）で行う。本番より早く・不利に強制決済されることがある
-- **実口座の信用の発注はこの CLI では未対応**（計画中）。「本番で信用買いして」と頼まれたら、
-  paper 以外では出せない旨を伝える
+- **実口座の信用の発注はこの skill の対象外。** 「本番で信用買いして」と頼まれたら paper では出さない。本番は
+  `bitbank trade create-margin-order`（実資金。dry-run が既定で、`--execute` と `--confirm` は
+  `.claude/rules/trading-safety.md` に従いユーザーの承認の後にだけ付ける）であることを伝える
 - **`paper create-order` は現物専用。** `--position-side` を付けると PARAM で止まり、
   `paper create-margin-order` を案内される
 - **`paper assets` に信用の必要保証金は出ない。** `available` は現物の注文が使える額。

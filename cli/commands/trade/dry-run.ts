@@ -10,6 +10,9 @@ export type TradeDryRunInput = {
   args: Record<string, unknown>;
   // create-order だけが渡す手数料見積り。optional なので他コマンドは無改修。
   fee?: DryRunFee;
+  // create-margin-order だけが渡す操作ラベルと注記（ADR-009 決定 2・3）
+  operation?: DryRunData["operation"];
+  note?: string;
 };
 
 export function buildExecuteHint(input: TradeDryRunInput): string {
@@ -53,6 +56,8 @@ export function dryRunResult(input: TradeDryRunInput): { success: true; data: Dr
       confirmPhrase: CONFIRM_PHRASES[input.command],
       // fee 未指定の cancel-* 等で envelope に fee: undefined を出さないよう条件展開。
       ...(input.fee ? { fee: input.fee } : {}),
+      ...(input.operation ? { operation: input.operation } : {}),
+      ...(input.note ? { note: input.note } : {}),
     },
   };
 }

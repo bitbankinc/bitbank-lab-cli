@@ -154,6 +154,9 @@ bitbank assets --format=json --machine
 - 資金影響系（`trade create-order` 等）はドライランがデフォルト。skill から
   実発注をしたい場合は `--execute` に加えてコマンドごとの固定フレーズを
   `--confirm=<phrase>` で渡す二段確認が必要（例: `--confirm=I-UNDERSTAND-CREATE-ORDER`）
+- 信用の新規建て・返済は `trade create-margin-order`（`--position-side` 必須、フレーズは
+  `I-UNDERSTAND-CREATE-MARGIN-ORDER`）。現物の `trade create-order` に `--position-side` を付けると PARAM で
+  拒否される。ドライランの `operation.label`（例: `ロング返済（sell × long）`）で新規建てか返済かを確かめる
 - 詳細とフレーズ一覧は `.claude/rules/trading-safety.md` を参照
 
 ## paper コマンド

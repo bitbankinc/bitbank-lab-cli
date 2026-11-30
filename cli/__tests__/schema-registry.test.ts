@@ -37,13 +37,14 @@ describe("ALL_SCHEMAS のキー合成", () => {
     }
   });
 
-  it("素の名前が衝突する 6 組が両方とも残る（回帰の本体）", () => {
+  it("素の名前が衝突する 7 組が両方とも残る（回帰の本体）", () => {
     const pairs = [
       ["assets", "paper assets"],
       ["active-orders", "paper active-orders"],
       ["trade-history", "paper trade-history"],
       ["trade create-order", "paper create-order"],
       ["trade cancel-order", "paper cancel-order"],
+      ["trade create-margin-order", "paper create-margin-order"],
       ["tax pnl", "paper pnl"],
     ];
     for (const [a, b] of pairs) {

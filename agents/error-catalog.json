@@ -221,6 +221,14 @@
       "exit_code": 1,
       "retry": "retry_after_short",
       "hint": "System error; GET auto-retries, POST verify first."
+    },
+    {
+      "code": 70021,
+      "message": "指値注文の価格が乖離率の上限を超えている（ticker で現在値を確かめ、近い価格で出し直す）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Limit price exceeds the deviation threshold from the market; re-check ticker and move it closer."
     }
   ],
   "categories": [
@@ -294,7 +302,8 @@
         50084,
         60001,
         60019,
-        70001
+        70001,
+        70021
       ],
       "http_status": [
         "5xx",

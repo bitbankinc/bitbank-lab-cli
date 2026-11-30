@@ -257,6 +257,38 @@ describe("CLI E2E", () => {
     expect(stderr).toContain("paper create-margin-order");
   });
 
+  // 本番の trade create-order も同じ（ADR-009 決定 1）。現物の注文として黙って通さない
+  it("trade create-order --position-side is rejected with a pointer to create-margin-order", async () => {
+    const { stderr, exitCode } = await run(
+      "trade",
+      "create-order",
+      "--pair=btc_jpy",
+      "--side=sell",
+      "--type=market",
+      "--amount=0.001",
+      "--position-side=long",
+    );
+    expect(exitCode).toBe(4);
+    expect(stderr).toContain("Unknown option(s): --position-side");
+    expect(stderr).toContain("trade create-margin-order");
+  });
+
+  // 信用の dry-run は手数料を見積らないので API を叩かずに出せる（認証も不要）
+  it("trade create-margin-order dry-run shows the operation label without calling the API", async () => {
+    const { stdout, exitCode } = await run(
+      "trade",
+      "create-margin-order",
+      "--pair=btc_jpy",
+      "--side=buy",
+      "--position-side=short",
+      "--type=market",
+      "--amount=0.001",
+    );
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("操作: ショート返済（buy × short）");
+    expect(stdout).toContain("--confirm=I-UNDERSTAND-CREATE-MARGIN-ORDER");
+  });
+
   // 正常系の非回帰: 正規 flag は従来どおり受理する（schema は network 不要で exit 0）。
   it("still accepts --format=table on a valid command (exit 0)", async () => {
     const { stderr, exitCode } = await run("schema", "--format=table");

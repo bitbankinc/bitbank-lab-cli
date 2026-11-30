@@ -19,12 +19,13 @@ describe("ERROR_CODES", () => {
 
   it("registers the margin order codes (Phase 7)", () => {
     for (const code of [
-      40164, 40167, 50058, 50059, 50060, 50061, 50062, 50081, 50082, 50083, 50084, 60019,
+      40164, 40167, 50058, 50059, 50060, 50061, 50062, 50081, 50082, 50083, 50084, 60019, 70021,
     ]) {
       expect(ERROR_CODES[code], `code ${code}`).toBeTruthy();
     }
     expect(ERROR_CODES[50058]).toContain("審査");
     expect(ERROR_CODES[50062]).toContain("locked_amount");
+    expect(ERROR_CODES[70021]).toContain("乖離率");
     expect(formatApiError(50058)).toMatch(/^50058: /);
   });
 });

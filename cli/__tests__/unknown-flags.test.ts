@@ -58,6 +58,13 @@ describe("misplacedFlagHints", () => {
     ]);
   });
 
+  it("points trade create-order --position-side to trade create-margin-order (ADR-009)", () => {
+    expect(misplacedFlagHints("trade create-order", ["--position-side"])).toEqual([
+      "trade create-order は現物専用です。信用の注文は trade create-margin-order を使ってください",
+    ]);
+    expect(misplacedFlagHints("trade create-margin-order", ["--position-side"])).toEqual([]);
+  });
+
   it("gives no hint for other commands or flags (and ignores prototype keys)", () => {
     expect(misplacedFlagHints("paper create-margin-order", ["--position-side"])).toEqual([]);
     expect(misplacedFlagHints("paper create-order", ["--foo"])).toEqual([]);
