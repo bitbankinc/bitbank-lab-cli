@@ -11,6 +11,7 @@ import { publicMarketSchemas } from "./defs-public-market.js";
 import { streamSchemas } from "./defs-stream.js";
 import { taxSchemas } from "./defs-tax.js";
 import { tradeSchemas } from "./defs-trade.js";
+import { tradeDepositSchemas } from "./defs-trade-deposit.js";
 import { type SchemaDef, schemaKey } from "./types.js";
 
 const DEFS: Record<string, SchemaDef>[] = [
@@ -22,6 +23,7 @@ const DEFS: Record<string, SchemaDef>[] = [
   privateTransferSchemas,
   privateMarginSchemas,
   tradeSchemas,
+  tradeDepositSchemas,
   streamSchemas,
   taxSchemas,
   paperSchemas,

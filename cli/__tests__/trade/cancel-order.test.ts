@@ -38,6 +38,26 @@ describe("cancel-order", () => {
       },
     );
     expect(result.success).toBe(true);
+    if (result.success) expect(result.data).not.toHaveProperty("position_side"); // 現物は付かない
+  });
+
+  it("keeps position_side when the canceled order is a margin order", async () => {
+    const result = await cancelOrder(
+      { pair: "btc_jpy", orderId: "456", execute: true, confirm: "I-UNDERSTAND-CANCEL-ORDER" },
+      {
+        fetch: mockFetchRaw({
+          success: 1,
+          data: {
+            ...{ order_id: 456, pair: "btc_jpy", side: "sell", type: "limit", price: "9900000" },
+            ...{ status: "CANCELED_UNFILLED", position_side: "long" },
+          },
+        }),
+        retries: 0,
+        credentials: TEST_CREDS,
+        nonce: "1",
+      },
+    );
+    expect(result.success && result.data).toMatchObject({ order_id: 456, position_side: "long" });
   });
 
   it("rejects --execute without --confirm (no API call)", async () => {

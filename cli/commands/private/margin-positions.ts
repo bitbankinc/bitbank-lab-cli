@@ -1,6 +1,8 @@
+// GET /user/margin/positions は公式仕様でパラメータを取らず、全ペアの建玉を返す。--pair は CLI 側の絞り込み。
+// locked_amount（未約定の返済注文が予約している数量）を通すのは、返済可能数量 open_amount − locked_amount を
+// 利用者が判定できるようにするため（docs/dev/margin-order-plan.md §2・Step 1.5。50062 の案内もこれを前提にする）。
 import { z } from "zod";
 import { type PrivateHttpOptions, privateGet } from "../../http-private.js";
-import { compactParams } from "../../params.js";
 import { parseResponse } from "../../parse-response.js";
 import { nullableNumStr, numStr } from "../../schema-helpers.js";
 import type { Result } from "../../types.js";
@@ -10,6 +12,7 @@ const PositionSchema = z.object({
   pair: z.string(),
   position_side: z.string(),
   open_amount: numStr,
+  locked_amount: numStr,
   product: numStr,
   average_price: numStr,
   unrealized_fee_amount: numStr,
@@ -56,8 +59,10 @@ export async function marginPositions(
     if (!pv.success) return pv;
     normalizedPair = pv.data;
   }
-  const params = compactParams({ pair: normalizedPair });
-
-  const result = await privateGet<unknown>("/user/margin/positions", params, opts);
-  return parseResponse(result, ResponseSchema);
+  const result = await privateGet<unknown>("/user/margin/positions", undefined, opts);
+  const parsed = parseResponse(result, ResponseSchema);
+  if (!parsed.success || normalizedPair === undefined) return parsed;
+  const positions = parsed.data.positions.filter((p) => p.pair === normalizedPair);
+  // parseResponse が引き継いだ partial / meta（rateLimit 等）は残し、positions だけを差し替える
+  return { ...parsed, data: { ...parsed.data, positions } };
 }

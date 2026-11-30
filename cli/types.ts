@@ -77,4 +77,9 @@ export type DryRunData = {
   executeHint: string;
   confirmPhrase?: string;
   fee?: DryRunFee;
+  /** create-margin-order だけが載せる、side × position_side から導いた操作（ADR-009 決定 2。
+   *  形は cli/margin-operation.ts の MarginOperation と同じ） */
+  operation?: { label: string; intent: "open" | "close" };
+  /** 見積りに含めないものなどの注記（信用の手数料・利息。ADR-009 決定 3） */
+  note?: string;
 };

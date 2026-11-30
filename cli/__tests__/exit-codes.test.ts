@@ -38,6 +38,8 @@ describe("apiErrorExitCode", () => {
   it("returns GENERAL for unknown codes", () => {
     expect(apiErrorExitCode(10000)).toBe(EXIT.GENERAL);
     expect(apiErrorExitCode(70001)).toBe(EXIT.GENERAL);
+    // 指値の乖離率超過は範囲ベースの分類どおり GENERAL（PARAM に個別で寄せない。error 先頭のコードで判定する）
+    expect(apiErrorExitCode(70021)).toBe(EXIT.GENERAL);
   });
 
   it("returns PARAM for margin 40164 / 40167 individually, not by widening the 40xxx range", () => {

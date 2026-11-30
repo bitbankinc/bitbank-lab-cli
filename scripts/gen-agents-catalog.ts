@@ -102,6 +102,10 @@ const GENERAL_RETRY: Record<number, { retry: string; hint: string }> = {
   60001: { retry: "no_retry", hint: "Insufficient balance; check assets and reduce amount." },
   60019: { retry: "no_retry", hint: "TakeProfit/StopLoss side must be the close direction." },
   70001: { retry: "retry_after_short", hint: "System error; GET auto-retries, POST verify first." },
+  70021: {
+    retry: "no_retry",
+    hint: "Limit price exceeds the deviation threshold from the market; re-check ticker and move it closer.",
+  },
 };
 
 function buildApiCodes() {

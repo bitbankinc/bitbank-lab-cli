@@ -23,7 +23,8 @@ export const OrderSchema = z.object({
   trigger_price: nullableNumStr.optional(), // stop 系のトリガー価格
 });
 
-/** キャンセルレスポンスのスキーマ（OrderSchema のサブセット） */
+/** キャンセルレスポンスのスキーマ（OrderSchema のサブセット）。position_side は信用の注文にだけ付く
+ *  （取り消したのが信用の注文だと応答だけで分かるように残す。Phase 7 #M-4 の実機確認で欠けていた） */
 export const CancelOrderSchema = OrderSchema.pick({
   order_id: true,
   pair: true,
@@ -31,6 +32,7 @@ export const CancelOrderSchema = OrderSchema.pick({
   type: true,
   price: true,
   status: true,
+  position_side: true,
 });
 
 /** ティッカーのベーススキーマ（単一ペア用） */

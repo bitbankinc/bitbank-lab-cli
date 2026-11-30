@@ -1,40 +1,22 @@
-// 100行超: 入力検証 + body 組立に加え、dry-run の手数料見積り解決経路を含むため
-// （見積り計算自体は cli/fees.ts に委譲。ここはオーケストレーションのみ）。
-import { z } from "zod";
+// 現物の注文（dry-run 既定）。入力と body の組立は信用の create-margin-order と共有する（cli/order-body.ts）。
+// 現物専用で --position-side は受けない。渡されたら未知 flag のエラー（PARAM）に create-margin-order への
+// 案内が付く（cli/unknown-flags.ts。ADR-009 決定 1）。dry-run だけが手数料見積りを足す（cli/fees.ts）。
+import type { z } from "zod";
 import { EXIT } from "../../exit-codes.js";
 import { type GetPairs, resolveDryRunFee } from "../../fees.js";
 import { type PrivatePostOptions, privatePost } from "../../http-private-post.js";
+import { OrderInputBase, orderBody, orderHintArgs, refineOrderType } from "../../order-body.js";
 import { parseResponse } from "../../parse-response.js";
 import type { DryRunData, Result } from "../../types.js";
-import { formatZodError, PairSchema, PositiveDecimalSchema } from "../../validators.js";
+import { formatZodError } from "../../validators.js";
 import { OrderSchema } from "../shared-schemas.js";
 import { refineExecuteConfirm } from "./confirm-guard.js";
 import { dryRunResult } from "./dry-run.js";
 
-const SideEnum = z.enum(["buy", "sell"]);
-const TypeEnum = z.enum(["limit", "market", "stop", "stop_limit"]);
-
-const CreateOrderInputSchema = z
-  .object({
-    pair: PairSchema,
-    side: SideEnum,
-    type: TypeEnum,
-    price: PositiveDecimalSchema.optional(),
-    amount: PositiveDecimalSchema,
-    triggerPrice: PositiveDecimalSchema.optional(),
-    postOnly: z.boolean().optional(),
-    execute: z.boolean().optional(),
-    confirm: z.string().optional(),
-  })
-  .superRefine((val, ctx) => {
-    if ((val.type === "limit" || val.type === "stop_limit") && !val.price) {
-      ctx.addIssue({ code: "custom", message: `price is required for type=${val.type}` });
-    }
-    if ((val.type === "stop" || val.type === "stop_limit") && !val.triggerPrice) {
-      ctx.addIssue({ code: "custom", message: `trigger-price is required for type=${val.type}` });
-    }
-    refineExecuteConfirm("create-order")(val, ctx);
-  });
+const CreateOrderInputSchema = OrderInputBase.superRefine((val, ctx) => {
+  refineOrderType(val, ctx);
+  refineExecuteConfirm("create-order")(val, ctx);
+});
 
 export type OrderResponse = z.infer<typeof OrderSchema>;
 
@@ -71,15 +53,7 @@ export async function createOrder(
     return { success: false, error: formatZodError(parsed.error), exitCode: EXIT.PARAM };
   }
 
-  const body: Record<string, unknown> = {
-    pair: parsed.data.pair,
-    side: parsed.data.side,
-    type: parsed.data.type,
-    amount: parsed.data.amount,
-  };
-  if (parsed.data.price) body.price = parsed.data.price;
-  if (parsed.data.triggerPrice) body.trigger_price = parsed.data.triggerPrice;
-  if (parsed.data.postOnly) body.post_only = true;
+  const body = orderBody(parsed.data);
 
   if (!parsed.data.execute) {
     // dry-run のみライブ手数料を引いて見積りを足す（public GET 1回・private/POST 不可）。
@@ -88,15 +62,7 @@ export async function createOrder(
       command: "create-order",
       endpoint: "/v1/user/spot/order",
       body,
-      args: {
-        pair: parsed.data.pair,
-        side: parsed.data.side,
-        type: parsed.data.type,
-        price: parsed.data.price,
-        amount: parsed.data.amount,
-        triggerPrice: parsed.data.triggerPrice,
-        postOnly: parsed.data.postOnly,
-      },
+      args: orderHintArgs(parsed.data),
       fee,
     });
   }

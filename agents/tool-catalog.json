@@ -3,8 +3,8 @@
   "cli_version": "0.0.0-dev",
   "generator": "scripts/gen-agents-catalog.ts",
   "description": "Machine-readable command catalog for the bitbank CLI. Generated from cli/commands/schema (ALL_SCHEMAS) + trade confirm-guard (CONFIRM_PHRASES). `command` is the full invocation path: subcommand groups (trade / tax / paper / profile) are spelled `<group> <name>`, everything else is a bare name. `dangerous: true` marks fund-affecting trade commands that require --execute together with --confirm=<confirm>; paper and profile touch no real funds, so their --confirm flags (paper reset, profile remove) are plain required booleans declared in `params` and are not dangerous. A param with `positional: true` is passed as a bare argument, not a flag. Do not edit by hand — run `npx tsx scripts/gen-agents-catalog.ts`.",
-  "command_count": 52,
-  "dangerous_count": 5,
+  "command_count": 53,
+  "dangerous_count": 6,
   "commands": [
     {
       "command": "ticker",
@@ -1941,7 +1941,7 @@
         "properties": {
           "pair": {
             "type": "string",
-            "description": "Trading pair (e.g. btc_jpy)"
+            "description": "Filter positions by pair on the CLI side (e.g. btc_jpy)"
           }
         },
         "required": []
@@ -1991,6 +1991,7 @@
           },
           "positions": {
             "type": "array",
+            "description": "One row per margin pair × side, returned even with no position (open_amount 0)",
             "items": {
               "type": "object",
               "properties": {
@@ -2002,6 +2003,10 @@
                 },
                 "open_amount": {
                   "type": "number"
+                },
+                "locked_amount": {
+                  "type": "number",
+                  "description": "Amount reserved by unfilled close orders; closable = open_amount - locked_amount"
                 },
                 "product": {
                   "type": "number"
@@ -2020,6 +2025,7 @@
           },
           "losscut_threshold": {
             "type": "object",
+            "description": "Ratios as returned by the API (e.g. 0.5), not percentages",
             "properties": {
               "individual": {
                 "type": "number"
@@ -2155,6 +2161,144 @@
       }
     },
     {
+      "command": "trade create-margin-order",
+      "category": "trade",
+      "auth_required": true,
+      "description": "Create a margin order: open/close by side × position-side (dry-run default, own --confirm phrase)",
+      "dangerous": true,
+      "confirm": "I-UNDERSTAND-CREATE-MARGIN-ORDER",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pair": {
+            "type": "string",
+            "description": "Trading pair (e.g. btc_jpy)"
+          },
+          "side": {
+            "type": "string",
+            "description": "Order side",
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Order type",
+            "enum": [
+              "limit",
+              "market",
+              "stop",
+              "stop_limit"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "description": "Price (required for limit/stop_limit)"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Order amount"
+          },
+          "trigger-price": {
+            "type": "string",
+            "description": "Trigger price (required for stop/stop_limit)"
+          },
+          "post-only": {
+            "type": "boolean",
+            "description": "Post-only flag"
+          },
+          "position-side": {
+            "type": "string",
+            "description": "Position side (required): buy×long / sell×short open, sell×long / buy×short close",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "description": "Optional cross-check (not sent to the API); rejected with PARAM if it does not match side × position-side",
+            "enum": [
+              "open",
+              "close"
+            ]
+          },
+          "execute": {
+            "type": "boolean",
+            "description": "Execute for real (default: dry-run)"
+          },
+          "confirm": {
+            "type": "string",
+            "description": "Confirmation phrase (required with --execute, see trading-safety.md)"
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "number"
+          },
+          "pair": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "start_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "remaining_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "executed_amount": {
+            "type": "number"
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "post_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ordered_at": {
+            "type": "number"
+          },
+          "position_side": {
+            "type": "string"
+          },
+          "user_cancelable": {
+            "type": "boolean"
+          },
+          "triggered_at": {
+            "type": "number"
+          },
+          "trigger_price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    {
       "command": "trade cancel-order",
       "category": "trade",
       "auth_required": true,
@@ -2199,6 +2343,9 @@
             "type": "string"
           },
           "status": {
+            "type": "string"
+          },
+          "position_side": {
             "type": "string"
           }
         }
@@ -2245,6 +2392,9 @@
               "type": "string"
             },
             "status": {
+              "type": "string"
+            },
+            "position_side": {
               "type": "string"
             }
           }

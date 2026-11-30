@@ -93,6 +93,19 @@ bitbank CLI が返す `success: false` のエラーを skill が一貫して扱�
     超えていないかの**両方**を確認する
   - 同じ id を即座に再送しない
 
+### 3c. price_limit — 指値の価格が乖離率の上限を超えた
+
+- **API code**: 70021（公式 errors.md: 「指値注文価格が乖離率を超過しています」）
+- **exit code**: `EXIT.GENERAL (1)`（範囲ベースの分類から外れる。`error` が `"70021:"` で始まるかで個別判定する）
+- **GET / POST**: POST（`trade create-order` / `trade create-margin-order` の指値）でのみ発生
+- **戦略**: `no_retry`
+- **skill としての振る舞い**:
+  - 指値が現在値から離れすぎている。注文は作られていない
+  - `bitbank ticker --pair=<pair>` で現在値を確かめ、近い価格で組み立て直してユーザーに再確認する
+  - 上限の率は公式 docs に書かれていない。実機での観測（2026-11-30）では、すぐ約定してしまう側に大きく離れた指値
+    （買いは現在値の約 56% 上、売りは約 50% 下）が返った。反対側（約定しない側）に同じくらい離れた指値は、買い・売りとも
+    返らずに受け付けられた。すぐ約定してしまう側でも、現在値のすぐ近くの指値は通った
+
 ### 4. balance — 残高不足
 
 - **API code**: 60001
@@ -177,13 +190,14 @@ else:                                   # ここから success: false かつ exi
   if code == 60001: → balance
   elif code in (50003, 50004): → maintenance
   elif code == 50009: → state
+  elif code == 70021: → price_limit（指値を現在値に近づける。3c）
   elif code in (50058, 50059, 50060, 50061, 50062,
                 50081, 50082, 50083, 50084, 60019): → margin（コード別の戦略は 6b の表）
   elif code == 70001 or HTTP 5xx: → system
   else: → 未分類。GENERAL として扱い、skill を中止してユーザーに raw error を提示
 ```
 
-注: `param` は exit code、`state` / `balance` / `maintenance` / `margin` / `system` は
+注: `param` は exit code、`state` / `price_limit` / `balance` / `maintenance` / `margin` / `system` は
 `error` 文字列先頭のコードで判定する。`apiErrorExitCode` の範囲外コードは exit code
 が GENERAL に丸まるため、`error` 先頭の API code を直接見る必要がある。
 

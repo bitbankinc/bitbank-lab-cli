@@ -19,17 +19,15 @@ export function isDryRunData(data: unknown): data is DryRunData {
 /** human 向け: 従来の DRY RUN 整形ボックスを stdout に描画する。
  *  body は dryRunResult 側で機微フラグをマスク済みなので、ここでは整形だけ行う。 */
 export function printDryRunBox(data: DryRunData): void {
-  const lines = [
-    "🔍 DRY RUN（実際のAPIは叩きません）",
-    "",
-    "リクエスト内容:",
-    `  エンドポイント: POST ${data.endpoint}`,
-    "  ボディ:",
-  ];
+  const lines = ["🔍 DRY RUN（実際のAPIは叩きません）", ""];
+  // 信用の注文は、新規建てか返済かを承認前に読めるよう先頭に出す（ADR-009 決定 2）
+  if (data.operation) lines.push(`操作: ${data.operation.label}`, "");
+  lines.push("リクエスト内容:", `  エンドポイント: POST ${data.endpoint}`, "  ボディ:");
   for (const [k, v] of Object.entries(data.body ?? {})) {
     lines.push(`    ${k}: ${JSON.stringify(v)}`);
   }
   if (data.fee) appendFeeLines(lines, data.fee, data.body?.side);
+  if (data.note) lines.push("", `※ ${data.note}`);
   lines.push("");
   lines.push(
     data.confirmPhrase

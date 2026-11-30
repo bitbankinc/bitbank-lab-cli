@@ -6,7 +6,7 @@ read-only profile → paper → dry-run → 本番という 1 本の運用手順
 
 ## 対象コマンド
 
-`trade create-order`, `trade cancel-order`, `trade cancel-orders` は資金に影響する trade サブコマンド（`bitbank trade <cmd>` で呼び出す）。
+`trade create-order`, `trade create-margin-order`, `trade cancel-order`, `trade cancel-orders` は資金に影響する trade サブコマンド（`bitbank trade <cmd>` で呼び出す）。
 
 注: サブコマンド形式は discoverability と視覚的な警告が目的で、実行ガードではない。実際の安全ガードは以下 `--execute` / `--confirm` フラグ側にある。
 
@@ -35,6 +35,7 @@ read-only profile → paper → dry-run → 本番という 1 本の運用手順
 | コマンド | フレーズ |
 |---|---|
 | `trade create-order` | `I-UNDERSTAND-CREATE-ORDER` |
+| `trade create-margin-order` | `I-UNDERSTAND-CREATE-MARGIN-ORDER` |
 | `trade cancel-order` | `I-UNDERSTAND-CANCEL-ORDER` |
 | `trade cancel-orders` | `I-UNDERSTAND-CANCEL-ORDERS` |
 | `trade confirm-deposits` | `I-UNDERSTAND-CONFIRM-DEPOSITS` |
@@ -48,6 +49,23 @@ read-only profile → paper → dry-run → 本番という 1 本の運用手順
 | あり | なし | error（API を叩かない） |
 | あり | 不一致 | error（API を叩かない） |
 | あり | 一致 | 実 POST |
+
+## 信用の注文（`trade create-margin-order`）
+
+[ADR-009](../../docs/adr/009-margin-order-separate-command.md)。現物と同じ `POST /user/spot/order` に
+`position_side` を付けると信用になるが、コマンドは分けている。
+
+- **承認フレーズは現物と別。** 現物の `I-UNDERSTAND-CREATE-ORDER` では通らない。現物の `trade create-order` は
+  `--position-side` を受けず、渡されたら未知 flag のエラー（PARAM）に `create-margin-order` への案内が付く
+  （`cli/unknown-flags.ts`）
+- **dry-run に操作ラベルを出す。** 新規建てか返済かは `side × position_side` で決まる（`cli/margin-operation.ts`）。
+  任意の `--intent=open|close` が導出と食い違えば、`--execute` の有無にかかわらず POST の手前で PARAM
+- **dry-run は手数料見積りを出さない。** 信用の手数料・利息は現物の maker / taker と別体系なので、
+  `fee` を付けずに note で「見積りに含まない」と出す。現物の dry-run と違って public GET も叩かない
+- **dry-run は private を叩かない。** 信用対応ペアか・新規建て可能額は確かめない（read-only profile での
+  練習を壊さないため）。事前確認は `margin-status` → dry-run → 本番の手順で行う（runbook 段階 3）
+- `take_profit` / `stop_loss` / `losscut` は受けない（PARAM）。返済数量は明示指定のみ（建玉からの自動解決は無い）
+- 入力と body の組立は現物と共有（`cli/order-body.ts`）。`refineExecuteConfirm()` の呼び出しは各コマンドのファイルに置く
 
 ## POST のリトライ無効化（冪等性の保護）
 

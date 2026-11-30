@@ -2,6 +2,8 @@ import type { z } from "zod";
 
 export const CONFIRM_PHRASES = {
   "create-order": "I-UNDERSTAND-CREATE-ORDER",
+  // 信用は現物と別フレーズ（ADR-009 決定 1）。現物のフレーズで信用の注文が通らないようにする
+  "create-margin-order": "I-UNDERSTAND-CREATE-MARGIN-ORDER",
   "cancel-order": "I-UNDERSTAND-CANCEL-ORDER",
   "cancel-orders": "I-UNDERSTAND-CANCEL-ORDERS",
   "confirm-deposits": "I-UNDERSTAND-CONFIRM-DEPOSITS",

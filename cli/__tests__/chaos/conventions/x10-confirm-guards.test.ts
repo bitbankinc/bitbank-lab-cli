@@ -61,14 +61,21 @@ describe("Chaos X-10b: trade commands enforce --execute + --confirm via Zod", ()
     ).toEqual([]);
   });
 
-  it("CONFIRM_PHRASES covers exactly the 5 trade commands", async () => {
+  it("CONFIRM_PHRASES covers exactly the 6 trade commands", async () => {
     const mod = await import("../../../commands/trade/confirm-guard.js");
     expect(Object.keys(mod.CONFIRM_PHRASES).sort()).toEqual([
       "cancel-order",
       "cancel-orders",
       "confirm-deposits",
       "confirm-deposits-all",
+      "create-margin-order",
       "create-order",
     ]);
+  });
+
+  it("each trade command has its own phrase (the spot phrase does not unlock a margin order)", async () => {
+    const mod = await import("../../../commands/trade/confirm-guard.js");
+    const phrases = Object.values(mod.CONFIRM_PHRASES);
+    expect(new Set(phrases).size).toBe(phrases.length);
   });
 });

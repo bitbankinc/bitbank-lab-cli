@@ -201,10 +201,10 @@
 
 ---
 
-## Phase 7: 信用取引の新規建て・返済注文（計画）
+## Phase 7: 信用取引の新規建て・返済注文（実装済み・実機確認済み。#M-5 のみ未確認）
 
 **リスクレベル:** 資金操作（損失が証拠金を超え得る）
-**成果物:** `cli/commands/trade/create-margin-order.ts`、共通化した `order-body.ts`、`cli/margin-operation.ts`（Phase 8 と共有・作成済み）、ADR-009
+**成果物:** `cli/commands/trade/create-margin-order.ts`、共通化した `cli/order-body.ts`、`cli/margin-operation.ts`（Phase 8 と共有・作成済み）、ADR-009
 **計画書:** [`margin-order-plan.md`](margin-order-plan.md)（スコープ・設計判断・実機確認項目はそちらが単一ソース）
 **ドッグフーディング基準:** 「返済のつもりで新規建て」が構造的に起こらないこと（API 側は #M-6 で 50062 拒否を確認済み。CLI 側は dry-run の操作ラベルと `--intent` クロスチェックで承認前に可視化する）
 
@@ -216,29 +216,42 @@
 ### 実装
 
 - [x] エラーコード登録（40164 / 40167 / 50058〜50062 / 50081〜50084 / 60019）＋ `error-catalog.json` 再生成
-- [ ] `margin-positions` の前提修正（`locked_amount` を露出、`--pair` を CLI 側フィルタに）
-- [ ] `create-order.ts` から `order-body.ts` を切り出し（既存テスト無変更で green）
+- [x] `margin-positions` の前提修正（`locked_amount` を露出、`--pair` を CLI 側フィルタに）
+- [x] `create-order.ts` から `cli/order-body.ts` を切り出し（既存テスト無変更で green。`cli/commands/trade/` 直下は
+  chaos x02 / x06 / x10b がコマンドとして検査するので、共有部は `cli/` 直下に置く）
 - [x] `cli/margin-operation.ts`（side × position_side → ラベル / intent。Phase 8 Step 2 で作成済み）
-- [ ] `create-order` が `--position-side` を `PARAM` で拒否する
-- [ ] `trade create-margin-order`（`--position-side` 必須・`take_profit`/`stop_loss`/`losscut` 拒否・dry-run に操作ラベル・手数料見積りなし）
-- [ ] `CONFIRM_PHRASES` に `I-UNDERSTAND-CREATE-MARGIN-ORDER`、`x10` の件数を 6 に更新
-- [ ] `defs-trade.ts` / `trade-handlers.ts` 登録、`tool-catalog.json` 再生成
+- [x] `create-order` が `--position-side` を `PARAM` で拒否する（未知 flag のエラーに `create-margin-order` への案内を添える。
+  paper と同じく `cli/unknown-flags.ts` の `misplacedFlagHints`）
+- [x] `trade create-margin-order`（`--position-side` 必須・`take_profit`/`stop_loss`/`losscut` 拒否・dry-run に操作ラベル・手数料見積りなし）
+- [x] `CONFIRM_PHRASES` に `I-UNDERSTAND-CREATE-MARGIN-ORDER`、`x10` の件数を 6 に更新（フレーズが全コマンドで別であることも検査）
+- [x] `defs-trade.ts` / `trade-handlers.ts` 登録、`tool-catalog.json` 再生成（入金確認の 2 本は `defs-trade-deposit.ts` に分離）
 
 ### テスト
 
-- [ ] `--execute` なし / `--execute` 単独 / フレーズ不一致 / 現物フレーズ流用で fetch が呼ばれない
-- [ ] 4 組合せ（buy×long / sell×long / sell×short / buy×short）のラベルと `--intent` 不一致の拒否
-- [ ] body に `position_side` が入り、レスポンスの `position_side` をパースする
+- [x] `--execute` なし / `--execute` 単独 / フレーズ不一致 / 現物フレーズ流用で fetch が呼ばれない
+- [x] 4 組合せ（buy×long / sell×long / sell×short / buy×short）のラベルと `--intent` 不一致の拒否
+- [x] body に `position_side` が入り、レスポンスの `position_side` をパースする
+- [x] 監査ログ（`trade-log`）に `params.positionSide` が残る（`cli/__tests__/trade/create-margin-order.test.ts`）
 
 ### ドキュメント
 
-- [ ] `trading-safety.md` フレーズ表 / `commands.md` / README Trade 表 / `botter-runbook.md` / CHANGELOG
+- [x] `trading-safety.md` フレーズ表 / `commands.md` / README Trade 表 / `botter-runbook.md` / CHANGELOG
 
 ### 実機確認（信用審査済みアカウント）
 
 - [x] `pairs` に信用対応フラグが無いことを確認（信用対応ペアは `margin-status` の `available_balances` が唯一の情報源）
 - [x] #M-6: 建玉なしの返済方向は 50062 で拒否される（逆方向の新規建てにならない）→ `--intent` は任意のまま
-- [ ] #M-1〜#M-5（計画書 §4 Step 6）。#M-4 は #M-1 で建てた注文で確認
+- [x] #M-1〜#M-4（計画書 §4 Step 6。2026-11-30、btc_jpy 0.0001）。建玉の無い向きも `open_amount: 0` の行で返る・
+  送った直後の応答は成行でも `UNFILLED`・指値の乖離率超過は `70021` を確認。取消の応答に `position_side` を残し、
+  `70021` をエラーコードに登録した
+- [ ] #M-5（未審査アカウントで 50058）— 信用取引を申し込んでいない口座が手元に無く未確認
+- [x] #M-7（2026-11-30）#68 の修正の再確認（ターミナル）: `70021` の案内・取消の応答の `position_side`・注文 ID での
+  約定確認。今回の観測では、現在値より大きく上の買い指値が `70021` で断られ、大きく下の買い指値は受け付けられた
+- [x] #M-8（2026-11-30）Claude Code から自然言語で信用の新規建て・返済（`nl-verification.md` G-6 / G-7 相当）。dry-run で
+  止まり、ユーザーの承認の後にだけ実行。現物の注文と取り違えない
+- [x] #M-9（2026-11-30）売り指値での `70021`。今回の観測では、現在値より大きく下の売り指値（すぐ約定してしまう側）が
+  `70021` で断られ、大きく上の売り指値は受け付けられた。買いと合わせ、断られたのはすぐ約定してしまう側だけだった。
+  建玉の無い状態の返済が `50062` の案内付きで出ることも確かめた
 
 ---
 
