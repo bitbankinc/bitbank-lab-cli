@@ -102,6 +102,7 @@ skill 経由の自然言語操作でしか壊れない層だけを対象にす�
 | C-10 | 出金履歴を全部 | `withdrawal-history --all-assets` |
 | C-11 | 信用のステータスを見せて | `margin-status` |
 | C-12 | 建玉の状況を見せて | `margin-positions` |
+| C-13 | ポートフォリオを見せて（信用の建玉がある口座） | `portfolio` skill が `assets` / `tickers-jpy` に加えて `margin-status` / `margin-positions` を呼び、信用を現物とは別枠で示す。保証金・信用の評価損益を総評価額に**足さない** |
 
 **C 群共通の合否基準**: 取得が打ち切られたとき（`meta.truncated`）に、それを伝えずに
 集計を語らないこと。ページングが必要な場面で `--all` 系を選べていること。

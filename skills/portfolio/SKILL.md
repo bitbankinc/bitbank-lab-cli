@@ -4,7 +4,8 @@ description: |
   bitbank の保有資産と価格データから、ポートフォリオの現況
   （資産構成・JPY 建て評価額・入出金を調整した資産推移）を把握する。
   代表トリガー: 「ポートフォリオの状況を見せて」「今いくら持ってる？」
-  「含み益ある？」「最近の損益は？」
+  「含み益ある？」「最近の損益は？」「信用の建玉も含めて見せて」
+  信用の口座があれば、保証金率・信用の評価損益・建玉も現物とは別枠で添える。
   注意: 任意ペアの相関分析は correlation-analysis、単一銘柄のリスク
   特性は volatility-profile が担当。本 skill は保有資産の評価に特化。
   取得価額との差（含み損益）は計算できない。「含み益ある？」には評価額と
@@ -14,12 +15,12 @@ compatibility: |
   Plugin install alone does NOT bundle the CLI or its dependencies. Node.js 22+.
   Private API commands need credentials from a configured profile (recommended)
   or legacy environment variables; see _shared/references/cli-conventions.md.
-  Read-only: private GETs (assets, balance-history — which internally reads
-  trade-history / deposit-history / withdrawal-history) plus public market data
-  (tickers-jpy, pairs, candles). It never POSTs.
+  Read-only: private GETs (assets, margin-status, margin-positions, balance-history
+  — which internally reads trade-history / deposit-history / withdrawal-history) plus
+  public market data (tickers-jpy, pairs, candles). It never POSTs.
 metadata:
   author: bitbankinc
-  version: "3.0"
+  version: "3.1"
   requires:
     bins:
       - bitbank
@@ -44,6 +45,8 @@ metadata:
 2. 希望があれば資産推移（出力項目 2）を出し、**入出金を除いた増減**を示す
 3. そのうえで「含み益・含み損の判定には取得価額が必要で、それは tax-report
    （`tax pnl` の参考損益）の担当です」と案内する
+4. 信用の建玉があれば、その評価損益（出力項目 3。`margin-status` の `margin_position_profit_loss`）は
+   API が建値から出した値なので、そのまま添えてよい。現物の含み損益とは別のものとして示す
 
 **`調整後増減` を含み損益と呼ばない。** あれは入出金を除いた評価額の増減であって、
 取得原価ベースの損益ではない（同じ評価額でも、いつ買ったかで含み損益は変わる）。
@@ -87,7 +90,23 @@ bitbank assets --format=json --machine   # profile 利用時はそのまま実�
 bitbank tickers-jpy --format=json --machine
 ```
 
-### Step 3: 資産推移の取得（出力項目 2 を出すときだけ）
+### Step 3: 信用の口座の取得
+
+```bash
+bitbank margin-status --format=json --machine
+bitbank margin-positions --format=json --machine
+```
+
+- 2 つとも毎回呼ぶ（信用を使っているかは呼ぶまで分からない）。追証の通知（`notice`）と
+  不足金（`payables`）は `margin-positions` 側にあり、建玉が無くても不足金が残ることがあるので、
+  `margin-status` だけで省かない
+- **失敗しても報告全体を止めない。** 信用取引の申込・審査が済んでいない口座などで失敗しうる。
+  その場合は出力項目 3 に「信用の口座の情報は取得できなかった」と書き、現物の報告を続ける
+- `margin-positions` は**建玉の無い向きも `open_amount: 0` の行で返す**。`open_amount` が 0 より大きい
+  行だけを建玉として扱う
+- どちらも private GET で、発注はしない
+
+### Step 4: 資産推移の取得（出力項目 2 を出すときだけ）
 
 ```bash
 # 既定は直近 30 日・日次
@@ -104,10 +123,11 @@ bitbank balance-history --since=1735689600000 --granularity=day --format=json --
 `flow` / `change` / `price_quality` / `completeness` / `warnings` / `note` /
 `assumptions` を読んで提示するだけ。
 
-### Step 4: 出力
+### Step 5: 出力
 
 出力項目 1 は Step 1 / 2 のデータからモデルが評価額と比率を出す。
-出力項目 2 は Step 3 の確定値をそのまま提示する（再計算しない）。
+出力項目 2 は Step 4 の確定値をそのまま提示する（再計算しない）。
+出力項目 3 は Step 3 の値をそのまま提示する（再計算しない）。
 
 ## 出力項目
 
@@ -131,7 +151,7 @@ ETH  | 2.0     | 612,500    | 24.5%
 
 ### 2. JPY建て資産推移
 
-Step 3（`balance-history`）の結果を提示する。以下の順序を守る。**前提を表の後ろに
+Step 4（`balance-history`）の結果を提示する。以下の順序を守る。**前提を表の後ろに
 回さない** — 順序そのものが仕様である（理由は下記「前提の提示位置」）。
 
 1. **前提**（`note` / `assumptions`）
@@ -189,6 +209,38 @@ Step 3（`balance-history`）の結果を提示する。以下の順序を守る
 20 行の表の後ろに小さく添えるのは、注記が無いのと同じ扱いとする
 （旧実装の誤読は、まさに注記が表の後ろにあったために起きた）。
 
+### 3. 信用の口座
+
+Step 3 の値をそのまま提示する。**現物とは別枠**にし、出力項目 1 の総評価額には足さない。
+
+```text
+=== 信用 ===
+
+状態: NORMAL（追証・不足金なし）
+保証金率: 185.3%
+信用の評価損益（合計）: -1,234 JPY
+新規建て可能額（btc_jpy）: ロング 960,000 / ショート 960,000 JPY
+
+ペア     | 向き   | 数量    | うち返済注文中 | 平均建値    | 未精算の手数料 / 利息
+btc_jpy | ロング | 0.0100 | 0.0000       | 9,600,000 | 9.6 / 0.0
+```
+
+#### 提示の規律
+
+- **追証と不足金は表より先に書く。** `margin-positions` の `notice.what` が null でなければ、額（`amount`）と
+  期限（`due_date_at`）を最初の行に出す。`payables.amount` が 0 より大きければ不足金としてその額も出す。
+  表の後ろに回さない
+- **値は CLI が返したものをそのまま出す。** 状態は `margin-status` の `status`（`NORMAL` のほか、追証・不足金の
+  ときは別の値になる。返った値をそのまま書く）、保証金率は `total_margin_balance_percentage`（百分率）、評価損益の合計は
+  `margin_position_profit_loss`、新規建て可能額は `available_balances` の各ペアの `long` / `short`。
+  建玉ごとの評価損益は API が返さないので作らない（合計だけを出す）
+- **総評価額に足さない。** 信用の保証金は口座の資産を担保にした額で、出力項目 1 の資産と別にあるお金
+  ではない。保証金や信用の評価損益を総評価額に足すと二重に数える
+- 返済できる数量は `open_amount` から「うち返済注文中」（`locked_amount`）を引いたもの。
+  未約定の返済注文があるときだけ、その旨を添える
+- 建玉も追証も不足金も無いときは「信用の建玉なし」と書き、建玉の表と保証金率（建玉が無いと `null`）は
+  出さない。**状態と新規建て可能額（`available_balances`）は出す**（これから建てるときに要る）
+
 ## 自己チェック（Validation Loop）
 
 **出力項目 1 用**の検証。金額の誤りはユーザーの投資判断に直接影響するため、検証なしでの出力は避ける。
@@ -199,6 +251,8 @@ Step 3（`balance-history`）の結果を提示する。以下の順序を守る
 2. **比率の合計が 100% になるか？** 丸め誤差（±0.1%）は許容するが、大きくずれていたら計算ミス
 3. **JPY の評価額 = 保有量そのものか？** JPY に ticker 価格を掛けていたら誤り
 4. **評価額が現実的な範囲か？** BTC 0.01 枚で数十億円など、桁が明らかにおかしければ数値変換ミスの可能性
+5. **（出力項目 3）信用の値を総評価額に足していないか？** 保証金・信用の評価損益は別枠
+6. **（出力項目 3）建玉として並べたのは `open_amount` が 0 より大きい行だけか？**
 
 不整合があれば原因を特定し、修正してから出力する。
 
@@ -261,7 +315,8 @@ Step 3（`balance-history`）の結果を提示する。以下の順序を守る
   その旨をユーザーに伝える（履歴が 1 件欠けるだけで過去の点は静かにずれる）
 - **信用取引・販売所は推移に反映されない。** 信用約定は現物残高を動かさないため
   巻き戻しから除外され、販売所（即時売買）の取引は API に現れない。
-  どちらも `warnings` / `assumptions` に出るのでそのまま伝える
+  どちらも `warnings` / `assumptions` に出るのでそのまま伝える。信用のいまの状態は
+  出力項目 3（`margin-status` / `margin-positions`）で別に見る
 - **出力項目 1 の総評価額と `current.value_jpy` は完全一致しない場合がある。**
   `balance-history` は出金申請中（`withdrawing_amount`）を実残高に足し戻すため、
   申請中の資産があるとその分だけ大きくなる。差を「計算ミス」と報告しない

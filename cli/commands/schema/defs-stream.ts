@@ -1,3 +1,4 @@
+import { MAX_TIMER_SEC } from "../../watch/lifecycle.js";
 import { p, type SchemaDef } from "./types.js";
 
 const s = { type: "string" };
@@ -23,15 +24,22 @@ export const streamSchemas: Record<string, SchemaDef> = {
       }),
       pair: p("string", "Required. Trading pair (e.g. btc_jpy)", { positional: true }),
       // 停止条件を付けないと SIGINT まで動き続ける。skill 経路では必須（watch-live）。
-      duration: p("string", "Stop after N seconds (default: run until interrupted)"),
+      duration: p(
+        "string",
+        `Stop after N seconds, up to ${MAX_TIMER_SEC} (default: run until interrupted)`,
+      ),
       count: p("string", "Stop after N events (default: run until interrupted)"),
-      "idle-timeout": p("string", "Reconnect when no event arrives for N seconds", {
-        default: "30",
-      }),
+      "idle-timeout": p(
+        "string",
+        `Reconnect when no event arrives for N seconds, up to ${MAX_TIMER_SEC}`,
+        { default: "30" },
+      ),
       "max-retries": p("string", 'Max reconnect attempts, or "infinite" to opt in', {
         default: "100",
       }),
-      "backoff-cap": p("string", "Reconnect backoff cap in seconds", { default: "32" }),
+      "backoff-cap": p("string", `Reconnect backoff cap in seconds, up to ${MAX_TIMER_SEC}`, {
+        default: "32",
+      }),
     },
     // 1 イベント 1 行で流れる（--format=table は TTY 向けの整形のみ）。
     output: {

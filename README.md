@@ -174,9 +174,14 @@ Public API（ticker / candles 等）だけ使うなら不要です。
 
 ```bash
 bitbank profile add main
-# API key を貼り付け（または BITBANK_API_KEY env から自動採用）
+# API key を貼り付け（BITBANK_API_KEY / BITBANK_API_SECRET が設定済みなら、それを登録するか確認される。既定は No）
 # API secret は対話で hidden 入力（画面に出ない）
 ```
+
+環境変数 `BITBANK_API_KEY` / `BITBANK_API_SECRET` が設定されていると、その値を登録してよいか確認されます（既定は No で、No なら入力に進みます）。非対話（CI・パイプ）では確認できないため、環境変数をそのまま使い、その旨を stderr に出します。
+登録結果の `keyMasked`（キーの末尾 4 文字）と `fromEnv`（環境変数から採った変数名。入力した場合は空）で、意図したキーが登録されたかを確かめられます。
+
+最初に登録したプロファイルは自動で default になります。2 件目以降は `--default` を付けたときだけ default が切り替わります（既存の default は変わりません）。
 
 `profiles.json` は `$XDG_CONFIG_HOME/bitbank/profiles.json`（未設定時は `~/.bitbank/profiles.json`）に **0600** で保存されます。
 
@@ -305,6 +310,7 @@ Trade コマンドは `bitbank trade <subcommand>` の形で呼び出します�
 | `paper create-margin-order` (limit) | 信用の指値を積む（約定は lazy tick） | `paper create-margin-order --pair=btc_jpy --side=sell --position-side=long --intent=close --type=limit --price=11000000 --amount=0.01` |
 | `paper margin-status` | 信用の口座状態（保証金率・維持必要保証金・新規建て可能額、`thresholds` / `assumptions`） | `paper margin-status` |
 | `paper margin-positions` | 信用の建玉（`locked_amount`・未精算の手数料と利息・評価損益）と追証・不足金の通知 | `paper margin-positions --pair=btc_jpy` |
+| `paper dashboard` | 損益・残高・未約定の注文・信用の口座をブラウザで常時表示（127.0.0.1 の閲覧専用ページ。Ctrl+C まで動く） | `paper dashboard --interval=60` |
 | `paper reset` | 仮想口座をリセット（`--confirm` 必須） | `paper reset --confirm` |
 
 > **paper state の参照先。** `bitbank paper assets --machine` の `meta.statePath` が想定したファイルを
@@ -323,6 +329,18 @@ Trade コマンドは `bitbank trade <subcommand>` の形で呼び出します�
 > 判定と強制決済の約定は 1 分足の不利な極値で行うため、本番より早く・不利に強制決済されることがあります。前回の信用の走査から
 > 24 時間を超えて空くと、その区間は 4 時間足で判定し、`warnings` と `margin.approximate: true` で近似であることを申告します
 > （現物の指値のように直近 24 時間に打ち切らない。設計判断は [ADR-010](docs/adr/010-paper-margin-simulation.md)）。
+
+> **ダッシュボード。** `bitbank paper dashboard` を実行すると、`http://127.0.0.1:8787/` で損益（現物・信用）・
+> 起動してからの損益の推移・保証金率と追証 / 強制決済のしきい値・残高・未約定の注文を見られます。`--interval` 秒
+> （既定 60、30〜3600）ごとに `paper assets` / `active-orders` / `pnl` / `margin-status` を呼び直し、その出力を
+> そのまま表示します（画面側では計算しません）。ページは閲覧専用で、自分の PC（127.0.0.1）からしか開けません。
+> Ctrl+C で止まり、推移はそこで消えます（state には保存しません）。ポートは `--port` で変えられます。
+> 設計判断は [ADR-011](docs/adr/011-paper-dashboard-local-readonly-server.md)。
+>
+> ```bash
+> bitbank paper dashboard                 # http://127.0.0.1:8787/ を開く
+> bitbank paper dashboard --port=9000 --interval=30
+> ```
 
 ### Profile（API キー切替）
 

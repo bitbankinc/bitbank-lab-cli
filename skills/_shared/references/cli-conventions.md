@@ -192,6 +192,9 @@ bitbank assets --format=json --machine
 - 信用は `paper create-margin-order`（`--position-side` 必須、`--intent=open|close` を付ける）・`paper margin-status`・
   `paper margin-positions`。`active-orders` / `cancel-order` / `trade-history` / `pnl` は信用も扱う。
   手順と再現するルールは `paper-trade/SKILL.md` の「信用取引（ペーパー）」
+- `paper dashboard` は 127.0.0.1 で待ち受ける閲覧専用のダッシュボードで、Ctrl+C（または `--duration` 秒）まで
+  戻らない常駐コマンド。エージェントが起動するなら `--duration` を付けるかバックグラウンドで動かす。
+  手順は `paper-trade/SKILL.md` の「ダッシュボード（常時表示）」
 
 ## shell 補完
 

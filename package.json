@@ -13,6 +13,7 @@
     "cli/brief/",
     "cli/commands/",
     "cli/completion/",
+    "cli/paper-dashboard/",
     "cli/paper-margin/",
     "cli/portfolio/",
     "cli/tax/",
@@ -48,6 +49,11 @@
     "lefthook": "2.1.9",
     "typescript": "^5.7.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    }
   },
   "engines": {
     "node": ">=22"

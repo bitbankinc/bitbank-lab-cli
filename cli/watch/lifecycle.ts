@@ -1,3 +1,7 @@
+// setTimeout に渡せる最大の秒数（2^31-1 ms を秒に切り捨て。約 24.8 日）。これを超える値を渡すと Node は
+// 1ms に丸めて即座に発火するので、秒数を受けてタイマーにするオプション（--duration 等）は入力の段階でこの値までに制限する
+export const MAX_TIMER_SEC = Math.floor(2_147_483_647 / 1000);
+
 export type LifecycleReason = "SIGINT" | "SIGTERM" | "duration" | "count" | "max-retries";
 
 export type LifecycleConfig = {
