@@ -65,7 +65,7 @@ secret は対話プロンプトで hidden 入力する前提で、モデルが f
 ```bash
 # 対話: API key と API secret を聞かれる（secret は hidden 入力）
 bitbank profile add main --format=json
-# default にしたいとき
+# 最初の 1 件は自動で default になる。2 件目以降を default にしたいとき
 bitbank profile add main --default --format=json
 # 説明を付ける
 bitbank profile add sub --description="サブ口座 read-only" --format=json
@@ -73,7 +73,24 @@ bitbank profile add sub --description="サブ口座 read-only" --format=json
 
 **重要:** モデルからは絶対に `--api-secret=...` のような flag を作らない
 （そんな flag は実装されていない）。`BITBANK_API_KEY` / `BITBANK_API_SECRET`
-env vars が事前に export されていれば対話プロンプトはスキップされる。
+env vars が事前に export されていると、対話端末では「その値を登録するか」を確認される
+（既定は No。No なら key / secret の入力に進む）。非対話（CI・パイプ）では確認せずに env を
+使い、その旨を stderr に出す。登録結果の `keyMasked`（末尾 4 文字）と `fromEnv`
+（env から採った変数名）を見て、意図したキーが登録されたかをユーザーに確かめてもらう。
+
+**実行前に env の有無を確かめる:** モデルがコマンドを実行する経路は非対話なので、env が
+設定されていると確認なしにその値が登録される（最初の 1 件なら default にもなる）。
+`profile add` を実行する前に、**値を表示せずに**設定の有無だけを確かめる。
+
+```bash
+[ -n "${BITBANK_API_KEY:-}" ] && echo "BITBANK_API_KEY is set"
+[ -n "${BITBANK_API_SECRET:-}" ] && echo "BITBANK_API_SECRET is set"
+```
+
+設定されていれば、そのキーを登録してよいかユーザーに確認する。別のキー（read-only 等）を
+登録したいなら、ユーザー自身の対話端末で `bitbank profile add <name>` を実行してもらう
+（CLI が確認を出す）か、env を unset してから実行してもらう。
+
 インライン env 代入（`BITBANK_API_SECRET=xxx bitbank profile add ...`）は
 shell 履歴に残るため作らず、ユーザーがチャットに secret を貼ってきた場合も
 その値をコマンド行には使わず、hidden プロンプトでの入力を案内する

@@ -27,6 +27,7 @@
 - `bitbank depth btc_jpy` — 板情報（asks / bids）
 - `bitbank paper create-order --pair=btc_jpy --side=buy --type=market --amount=0.001` — ペーパートレード（実 API は public の ticker・candlestick・pairs のみ）
 - `bitbank paper create-margin-order --pair=btc_jpy --side=buy --position-side=long --intent=open --type=market --amount=0.01` — ペーパーの信用（新規建て / 返済。状態は `paper margin-status`）
+- `bitbank paper dashboard` — ペーパーの損益・残高・注文・保証金率をブラウザで常時表示（127.0.0.1 の閲覧専用ページ。Ctrl+C まで動く）
 
 参照:
 

@@ -12,7 +12,7 @@ export type ProfileShowResult = {
 };
 
 /** Mask all but the last 4 chars. Short values are fully masked. */
-function maskTail(s: string): string {
+export function maskTail(s: string): string {
   if (s.length <= 4) return "****";
   return `****${s.slice(-4)}`;
 }

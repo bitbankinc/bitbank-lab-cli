@@ -1,6 +1,7 @@
 import type { CommandEntry } from "./handler-types.js";
 import { bool, str, valStr } from "./handler-types.js";
 import { handler } from "./make-handler.js";
+import { paperDashboardCommands } from "./paper-dashboard-handler.js";
 import { paperMarginCommands } from "./paper-margin-handlers.js";
 
 const pnlHandler: CommandEntry["handler"] = async (_a, values, format) => {
@@ -76,4 +77,5 @@ export const paperCommands: Record<string, CommandEntry> = {
     handler: pnlHandler,
   },
   ...paperMarginCommands,
+  ...paperDashboardCommands,
 };

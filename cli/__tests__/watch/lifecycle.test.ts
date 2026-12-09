@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type LifecycleReason, setupLifecycle } from "../../watch/lifecycle.js";
+import { type LifecycleReason, MAX_TIMER_SEC, setupLifecycle } from "../../watch/lifecycle.js";
+
+describe("MAX_TIMER_SEC", () => {
+  it("is the largest whole number of seconds setTimeout accepts (2^31-1 ms)", () => {
+    expect(MAX_TIMER_SEC * 1000).toBeLessThanOrEqual(2 ** 31 - 1);
+    expect((MAX_TIMER_SEC + 1) * 1000).toBeGreaterThan(2 ** 31 - 1);
+  });
+});
 
 describe("setupLifecycle", () => {
   beforeEach(() => vi.useFakeTimers());

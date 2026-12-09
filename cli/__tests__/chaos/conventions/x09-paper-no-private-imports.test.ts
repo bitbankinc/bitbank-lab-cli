@@ -57,4 +57,18 @@ describe("Chaos X-09: paper uses only public ticker / candles (no private/trade 
       `paper margin must not touch private API (see ADR-010 決定 1):\n${hits.join("\n")}`,
     ).toEqual([]);
   });
+
+  // paper dashboard（ADR-011）。paper の各コマンドの関数を呼ぶだけで、上の範囲の外にある。
+  it("cli/paper-dashboard/ does not import http-private / http-private-post / auth", () => {
+    const files = execSync('find cli/paper-dashboard -name "*.ts"', { encoding: "utf-8" })
+      .trim()
+      .split("\n")
+      .filter(Boolean);
+    expect(files.length, "expected to discover cli/paper-dashboard/*.ts").toBeGreaterThan(0);
+    const hits = grepForbidden(["cli/paper-dashboard/"]);
+    expect(
+      hits,
+      `paper dashboard must not touch private API (see ADR-011):\n${hits.join("\n")}`,
+    ).toEqual([]);
+  });
 });

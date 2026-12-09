@@ -12,6 +12,7 @@ vi.mock("../../output.js", () => ({
 }));
 
 import { watchCommands } from "../../commands/watch-handler.js";
+import { MAX_TIMER_SEC } from "../../watch/lifecycle.js";
 
 const handler = watchCommands.watch.handler;
 
@@ -108,6 +109,44 @@ describe("watch handler", () => {
     expect(mockOutput).toHaveBeenCalledWith(
       expect.objectContaining({ success: false, error: expect.stringContaining("max-retries") }),
       "json",
+    );
+  });
+
+  // setTimeout は 2^31-1 ms を超えると 1ms に丸めて即座に発火する（--duration=2592000 で即終了していた）
+  it.each([
+    "duration",
+    "idle-timeout",
+    "backoff-cap",
+  ])("rejects --%s above the setTimeout limit without invoking watchCommand", async (key) => {
+    setTTY(false);
+    process.argv = ["node", "cli", "watch", "ticker", "btc_jpy"];
+    await handler(["ticker", "btc_jpy"], { [key]: String(MAX_TIMER_SEC + 1) }, "json");
+    expect(mockWatchCommand).not.toHaveBeenCalled();
+    expect(mockOutput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        exitCode: 4,
+        error: expect.stringContaining(`--${key}`),
+      }),
+      "json",
+    );
+  });
+
+  it("accepts timer options up to the setTimeout limit", async () => {
+    setTTY(false);
+    process.argv = ["node", "cli", "watch", "ticker", "btc_jpy"];
+    const max = String(MAX_TIMER_SEC);
+    await handler(
+      ["ticker", "btc_jpy"],
+      { duration: max, "idle-timeout": max, "backoff-cap": max },
+      "json",
+    );
+    expect(mockWatchCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        duration: MAX_TIMER_SEC,
+        idleTimeout: MAX_TIMER_SEC,
+        backoffCap: MAX_TIMER_SEC,
+      }),
     );
   });
 

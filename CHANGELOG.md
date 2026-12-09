@@ -12,6 +12,67 @@
 
 ## [Unreleased]
 
+### Security
+
+- `npm audit --audit-level=high`（`security.yml` の merge gate）で落ちていた high 3 件（`ws` と、それに依存する
+  `engine.io-client` / `socket.io-client`）を解消した。根は `socket.io-client` → `engine.io-client` が使う `ws` 8.21.0 の DoS（GHSA-37g9-w4hg-h9qr。自動 pong 応答の
+  無制限な蓄積によるメモリ枯渇）で、最新の `engine.io-client` 6.6.8 も `ws` を `~8.21.0` に固定しているため、
+  `package.json` の `overrides` で `engine.io-client` の中の `ws` だけを修正版 8.23.1 に差し替えた
+  （同一メジャー内。8.23.1 は公開から 7 日以上）。`stream` / `watch` の挙動は変わらない。上流が修正版に
+  追従したら `overrides` は外してよい
+- ただし `overrides` が効くのはこのリポジトリで `npm ci` / `npm install` したときだけで、npm から
+  `npm i -g bitbank-lab-cli` で入れた環境には届かない（`engine.io-client` の指定どおり `ws` 8.21.x が入り、脆弱なまま）。
+  利用者に修正版が届くのは、上流の `engine.io-client` が `ws` の許容範囲を 8.23 以上へ上げてからになる
+
+### Added
+
+- `bitbank paper dashboard` を追加（[ADR-011](docs/adr/011-paper-dashboard-local-readonly-server.md)）。127.0.0.1 だけで
+  待ち受ける閲覧専用のローカルダッシュボードで、paper の損益（現物・信用）・起動してからの損益の推移・保証金率と
+  追証 / 強制決済のしきい値・残高・未約定の注文をブラウザで常時表示する。`--interval` 秒（既定 60、30〜3600）ごとに
+  `paper assets` / `active-orders` / `pnl` / `margin-status` を呼び直し、その出力をそのまま表示する（画面側では計算しない）。
+  Host ヘッダの検査（DNS rebinding 対策）と CSP 付き。依存は増やさない（`node:http` のみ）
+
+### Changed
+
+- `portfolio` skill が、信用の口座があれば `margin-status` / `margin-positions` も取り、追証・不足金・保証金率・
+  信用の評価損益（合計）・新規建て可能額・建玉を現物とは別枠で示すようにした。保証金や信用の評価損益は
+  総評価額に足さない。信用の口座の情報が取れなくても現物の報告は続ける
+- `recipe-pre-trade-check` が、信用で建てる場合に追証・不足金・新規建て可能額・信用対応ペアかを確かめ、
+  総合判断（NO-GO の条件）に使うようにした。発注は `trade create-margin-order` の dry-run と承認の後にだけ行う旨も添えた
+- `recipe-portfolio-review` が `portfolio` の信用の口座も取り、追証・不足金が出ていれば「要見直し」、信用の建玉が
+  あるのに情報が取れなければ「判断保留」にするようにした（建玉の有無が分からなければ、現物だけを見た判断だと明記する）。
+  分散の評価が現物だけを対象にしていることを明記し、信用の建玉があるペアはボラの確認の対象に含める
+- `bitbank profile add` で最初に登録したプロファイルを、`--default` なしでも自動で default にするようにした。
+  これまでは default が空のまま残り、登録した直後に private / tax コマンドを実行すると「`bitbank profile add` で
+  登録してください」と返っていた。2 件目以降は従来どおり `--default` を付けたときだけ切り替わる。
+  なお legacy env vars（`BITBANK_API_KEY` / `BITBANK_API_SECRET`）で運用していた環境で初めて profile を登録すると、
+  解決優先度（default profile → legacy env vars）により以後はその profile が使われる
+- `bitbank profile add` の出力に `keyMasked`（登録したキーの末尾 4 文字）と `fromEnv`（環境変数から採った変数名）を足した
+- `tax-report` skill の「前提: 認証」を、登録済みの profile の確認 → 環境変数の有無の確認（値は表示しない）→
+  ユーザーの端末での `bitbank profile add tax` → `keyMasked` の照合、の手順にした。`tax` が登録済みなら登録せず
+  `bitbank profile show tax` の `keyMasked` で照合し、一致しなければ tax コマンドを実行せず `profile remove` → `profile add`
+  で登録し直す（消す前に、`tax` を指定している bot と、`tax` が default ならそれを使う bot への影響を確かめる。`tax` を default に戻す必要は無い）。profile が 1 件も無いときは、環境変数のキーで動く bot が
+  最初の profile（自動で default）に切り替わってしまうため、bot を止めてから bot ごとのキーを profile として登録し、各 bot に
+  `BITBANK_PROFILE` / `--profile` を設定するよう案内する（bot が 1 つならそのキーを最初に登録すれば足りる）。
+  `.env.tax` を読む `--profile=tax` の bot も、`tax` を登録すると切り替わるため登録前に確かめる。
+  既に default（bot 用のキー等）があるときは `--default` を付けない。tax コマンドの例はすべて `--profile=tax` 付きにした
+  （`BITBANK_PROFILE` は default より優先されるので、`tax` が default でも付ける）
+
+### Fixed
+
+- `bitbank profile add` が、`BITBANK_API_KEY` / `BITBANK_API_SECRET` が設定されていると何も聞かずにその値を登録していた。
+  bot 用のキーを export したまま別のキー（read-only 等）を登録しようとすると、意図しないキーが黙って登録される。
+  対話端末では環境変数の値を登録してよいか確認するようにした（既定は No で、No なら key / secret の入力に進む）。
+  非対話（CI・パイプ）では従来どおり環境変数を使い、その旨を stderr に出す。空の環境変数は未設定として扱う
+
+- プロファイルは登録済みで default だけが無い（または削除済みのプロファイルを指している）状態で private コマンドを
+  実行すると、プロファイルの新規登録を促すエラーが出ていた。登録済みのプロファイル名を挙げ、
+  `bitbank profile set-default <name>` か `--profile=<name>` を案内するようにした
+
+- `bitbank watch` の `--duration` / `--idle-timeout` / `--backoff-cap` に約 24.8 日（2147483 秒）を超える値を渡すと、
+  Node の setTimeout の上限（2^31-1 ms）を超えて 1ms に丸められ、`--duration` なら起動直後に `Stopped: duration` で
+  終了していた（終了コード 0）。上限を超える値は入力エラー（PARAM、終了コード 4）にした
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

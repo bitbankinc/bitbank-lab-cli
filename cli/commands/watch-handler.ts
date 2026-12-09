@@ -2,14 +2,17 @@ import { EXIT } from "../exit-codes.js";
 import { output } from "../output.js";
 import type { Result } from "../types.js";
 import type { WatchFormat } from "../watch/format.js";
+import { MAX_TIMER_SEC } from "../watch/lifecycle.js";
 import type { CommandEntry, ParsedValues } from "./handler-types.js";
 import { str, valStr } from "./handler-types.js";
 import { MAX_RETRIES_DEFAULT, parseMaxRetries } from "./watch/input-schemas.js";
 
+// max を渡したオプションは秒数としてタイマーに使う（--duration / --idle-timeout / --backoff-cap）
 function parseNum(
   v: ParsedValues,
   key: string,
   dflt: number | undefined,
+  max?: number,
 ): Result<number | undefined> {
   const s = valStr(v, key);
   if (s === undefined) return { success: true, data: dflt };
@@ -18,6 +21,13 @@ function parseNum(
     return {
       success: false,
       error: `Invalid --${key}: "${s}" is not a finite number`,
+      exitCode: EXIT.PARAM,
+    };
+  }
+  if (max !== undefined && n > max) {
+    return {
+      success: false,
+      error: `Invalid --${key}: "${s}" exceeds the timer limit of ${max} seconds`,
       exitCode: EXIT.PARAM,
     };
   }
@@ -58,11 +68,11 @@ export const watchCommands: Record<string, CommandEntry> = {
       );
       const outFmt = fmt === "table" ? "json" : fmt;
       const nums = {
-        duration: parseNum(values, "duration", undefined),
+        duration: parseNum(values, "duration", undefined, MAX_TIMER_SEC),
         count: parseNum(values, "count", undefined),
-        idleTimeout: parseNum(values, "idle-timeout", 30),
+        idleTimeout: parseNum(values, "idle-timeout", 30, MAX_TIMER_SEC),
         maxRetries: parseMaxRetries(values),
-        backoffCap: parseNum(values, "backoff-cap", 32),
+        backoffCap: parseNum(values, "backoff-cap", 32, MAX_TIMER_SEC),
       };
       for (const r of Object.values(nums)) {
         if (!r.success) {

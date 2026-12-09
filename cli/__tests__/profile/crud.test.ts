@@ -58,7 +58,7 @@ describe("profile CRUD", () => {
     expect(file.profiles.main.secret).toBe("s1");
   });
 
-  it("add: reads key/secret from env when set (no prompt)", async () => {
+  it("add: reads key/secret from env when non-interactive (no prompt)", async () => {
     process.env.BITBANK_API_KEY = "envKey";
     process.env.BITBANK_API_SECRET = "envSecret";
     let promptCalled = false;
@@ -74,6 +74,7 @@ describe("profile CRUD", () => {
           return "";
         },
       },
+      false, // 非対話（CI・パイプ）。対話時の確認は add-env.test.ts
     );
     expect(r.success).toBe(true);
     expect(promptCalled).toBe(false);
@@ -84,6 +85,28 @@ describe("profile CRUD", () => {
     const r = await profileAdd({ name: "main", setDefault: true }, fakePrompts());
     expect(unwrap(r).default).toBe(true);
     expect(unwrap(loadProfiles(path)).default).toBe("main");
+  });
+
+  it("add: the first profile becomes default without --default", async () => {
+    const r = await profileAdd({ name: "tax" }, fakePrompts());
+    expect(unwrap(r).default).toBe(true);
+    expect(unwrap(loadProfiles(path)).default).toBe("tax");
+  });
+
+  it("add: a later profile does not take over the existing default", async () => {
+    await profileAdd({ name: "main" }, fakePrompts());
+    const r = await profileAdd({ name: "sub" }, fakePrompts());
+    expect(unwrap(r).default).toBe(false);
+    expect(unwrap(loadProfiles(path)).default).toBe("main");
+  });
+
+  it("add: does not pick a default when other profiles exist without one", async () => {
+    await profileAdd({ name: "main" }, fakePrompts());
+    await profileAdd({ name: "sub" }, fakePrompts());
+    await profileRemove({ name: "main", confirm: true });
+    const r = await profileAdd({ name: "third" }, fakePrompts());
+    expect(unwrap(r).default).toBe(false);
+    expect(unwrap(loadProfiles(path)).default).toBeNull();
   });
 
   it("add: rejects duplicate name", async () => {

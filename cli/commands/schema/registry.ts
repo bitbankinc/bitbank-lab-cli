@@ -1,4 +1,5 @@
 import { paperSchemas } from "./defs-paper.js";
+import { paperDashboardSchemas } from "./defs-paper-dashboard.js";
 import { paperMarginSchemas } from "./defs-paper-margin.js";
 import { privateAccountSchemas } from "./defs-private-account.js";
 import { privateBalanceSchemas } from "./defs-private-balance.js";
@@ -28,6 +29,7 @@ const DEFS: Record<string, SchemaDef>[] = [
   taxSchemas,
   paperSchemas,
   paperMarginSchemas,
+  paperDashboardSchemas,
   profileSchemas,
 ];
 

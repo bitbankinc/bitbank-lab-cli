@@ -112,6 +112,46 @@ describe("resolveCredentials: priority order", () => {
     }
   });
 
+  it("points to set-default (not profile add) when profiles exist but none is default", () => {
+    saveProfiles(
+      {
+        version: 1,
+        default: null,
+        profiles: { tax: { key: "taxKeyValue", secret: "taxSecretValue", createdAt: "t" } },
+      },
+      path,
+    );
+    const r = resolveCredentials();
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error).toContain("bitbank profile set-default");
+      expect(r.error).toContain("--profile=");
+      expect(r.error).toContain("tax");
+      expect(r.error).not.toContain("bitbank profile add");
+      expect(r.error).not.toContain("taxKeyValue");
+      expect(r.error).not.toContain("taxSecretValue");
+    }
+  });
+
+  it("names the missing profile when default points to a removed profile", () => {
+    saveProfiles(
+      {
+        version: 1,
+        default: "ghost",
+        profiles: { main: { key: "mainKey", secret: "mainSecret", createdAt: "t" } },
+      },
+      path,
+    );
+    const r = resolveCredentials();
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error).toContain('"ghost"');
+      expect(r.error).toContain("main");
+      expect(r.error).not.toContain("mainKey");
+      expect(r.error).not.toContain("mainSecret");
+    }
+  });
+
   it("falls back to legacy env vars when default profile is null and no BITBANK_PROFILE", () => {
     saveProfiles(
       {

@@ -38,9 +38,9 @@ metadata:
    20 万円ルールの免責文を**そのまま引用**して答える。制度の条件を自分の言葉で
    言い換えて説明しない（免責の文言は CLI が単一ソースとして持っており、
    skill 側で言い換えると文言の二重管理と要件の取りこぼしが起きる）。
-   手元に免責文が無ければ `bitbank tax pnl --year=2026 --format=json --machine`
+   手元に免責文が無ければ `bitbank tax pnl --year=2026 --profile=tax --format=json --machine`
    （`2026` は対象年に置き換える。置き換えてよいのは 4 桁の西暦だけで、
-   それ以外の文字列は年分として使わず、年分不明として扱う）で取得する。`--year` だけで実行でき、参考損益が
+   それ以外の文字列は年分として使わず、年分不明として扱う）で取得する。`--year`（と `--profile=tax`）だけで実行でき、参考損益が
    ブロックされていても `disclaimers` は常に出力される。この取得のための実行は、
    規律 5 の「利用者が明示的に指定したコマンドに限る」の**明示的な例外**
    （直接質問に免責文で答えるために必要な範囲に限る）。年分が不明・認証未設定
@@ -65,13 +65,98 @@ metadata:
 
 ## 前提: 認証
 
-read-only の API キーを profile に登録する（詳細は
-`_shared/references/cli-conventions.md` の「認証」）。
+read-only の API キーを profile `tax` に登録して使う（仕組みは
+`_shared/references/cli-conventions.md` の「認証」、登録の詳細は `profile-management` skill）。
 
-```bash
-bitbank profile add tax     # secret は対話 hidden 入力
-bitbank tax reconcile --format=json --machine
-```
+1. 登録済みの profile と default を確かめる（`default: true` が付いているのが default）
+
+   ```bash
+   bitbank profile list --format=json --machine
+   ```
+
+2. `tax` が**既にあれば登録はしない**（`profile add tax` は `Profile "tax" already exists` で失敗する）。
+   次の出力の `keyMasked`（キーの末尾 4 文字）が発行した read-only キーと一致するかを
+   ユーザーに確かめてもらう。一致したら手順 5 へ進む。一致しなければ下の「キーが一致しないとき」に従う
+
+   ```bash
+   bitbank profile show tax --format=json --machine
+   ```
+
+3. `tax` が無ければ、登録の前に次の 2 点を確かめる
+
+   - env の有無を**値を表示せずに**確かめる
+
+     ```bash
+     [ -n "${BITBANK_API_KEY:-}" ] && echo "BITBANK_API_KEY is set"
+     [ -n "${BITBANK_API_SECRET:-}" ] && echo "BITBANK_API_SECRET is set"
+     ```
+
+     設定されていれば、登録時に「その値を登録するか」と聞かれることを先に伝える。
+     そのキーが tax 用の read-only キーでなければ No（既定）を選び、key / secret を入力してもらう
+   - **profile が 1 件も無い**なら、env のキー（`BITBANK_API_KEY` / `BITBANK_API_SECRET`）で
+     動かしている bot やスクリプトが無いかをユーザーに確かめる（上の確認は今の shell しか見ないので、
+     別プロセスの bot は分からない）。最初に登録した profile は自動で default になり、default は env より
+     優先されるため、同じ `profiles.json` を読む bot はすべて以後その profile のキーを使う
+     （`tax` なら read-only で取引が失敗し、別の bot のキーなら別口座で取引しかねない）。
+     該当する bot があれば、`tax` を登録する前に次をユーザーにやってもらう
+     - 該当する bot をすべて止める（最初の profile を登録した瞬間から default が env より優先されるので、
+       動かしたままだと起動設定を変えるまでの間に別の bot のキーで取引しかねない）
+     - bot ごとに、そのキーを profile として登録する（`bitbank profile add <bot 名>`）。`<bot 名>` に `tax` は使わない（`tax` は read-only キー用）
+     - 各 bot の起動設定に `BITBANK_PROFILE=<bot 名>`（または `--profile=<bot 名>`）を足す。
+       bot が 1 つだけなら、そのキーを最初に登録すれば default になるので起動設定は変えなくてよい
+     - 各 bot の設定を確かめてから再開する
+
+     bot の停止・起動設定の変更・再開はユーザー自身に行ってもらう。終わったことを確かめてから `tax` を登録する
+   - `--profile=tax` を既に使っている bot やスクリプト（作業ディレクトリの `.env.tax` を読む旧来の設定）が
+     無いかをユーザーに確かめる。`--profile` は `profiles.json` を `.env.<名前>` より先に見るので、`tax` を
+     登録するとそれらは登録した read-only キーに切り替わる。あれば先に止めるか、別の名前に移してもらう
+
+4. 登録は**ユーザー自身の端末**で実行してもらう（secret は hidden 入力。チャットに貼らせない）
+
+   ```bash
+   bitbank profile add tax
+   ```
+
+   - profile が 1 件も無ければ `tax` が自動で default になる
+   - 既に default がある（bot 用のキー等）なら `--default` は付けない。default を切り替えると、
+     `--profile` なしで動いている bot や他のコマンドが使うキーも変わる
+   - 出力の `keyMasked`（キーの末尾 4 文字）が発行した read-only キーと一致するかを
+     ユーザーに確かめてもらう。一致しなければ下の「キーが一致しないとき」に従う
+
+   **キーが一致しないとき**（手順 2・4 共通）: 手順 5 へ進まず、tax コマンドを実行しない
+   （`--profile=tax` は登録されているキーで取得するので、別口座の参考データを出しかねない）。
+   上書きのコマンドは無いので、消してから正しいキーで登録し直す
+
+   - **消す前に**、今の `tax` のキーを使っている bot やスクリプトが無いかをユーザーに確かめる。
+     あれば先に止めるか、別の profile に移してもらう
+     - `BITBANK_PROFILE=tax` や `--profile=tax` で `tax` を指定しているもの（default かどうかに関係ない）。
+       消している間、`BITBANK_PROFILE=tax` はエラーになる（env には落ちない）。`--profile=tax` は
+       作業ディレクトリに `.env.tax` があればそのキーを使い、無ければエラーになる。どちらも登録し直すと
+       新しい read-only キーに変わる
+     - `tax` が default（手順 1 の `default: true`）なら、`--profile` も `BITBANK_PROFILE` も付けずに
+       動いているもの。消すと default が空になり（`remove` の出力に `defaultCleared: true`）、
+       env のキーに切り替わる（env も無ければエラー）。別の profile を `BITBANK_PROFILE` で指定している
+       ものは影響しない
+   - 消して登録し直すのはユーザー自身の端末で行う
+
+     ```bash
+     bitbank profile remove tax --confirm
+     bitbank profile add tax
+     ```
+
+   - 登録し直したら `keyMasked` をもう一度照合する
+   - default を何にするかはユーザーに決めてもらう（`bitbank profile set-default <name>`）。tax コマンドは
+     常に `--profile=tax` を付けるので、`tax` を default に戻す必要はない。戻すと、default を使っている
+     bot やスクリプトのキーも `tax` に変わる（profile が `tax` 1 件だけなら、登録し直した時点で自動で
+     default に戻る）
+
+5. tax コマンドには、`tax` が default かどうかにかかわらず**常に `--profile=tax` を付ける**。
+   `BITBANK_PROFILE` が設定されていると default より優先され、付けないと別のキーで取得してしまう。
+   以降の例もすべて `--profile=tax` 付きで書いてある
+
+   ```bash
+   bitbank tax reconcile --profile=tax --format=json --machine
+   ```
 
 ## 実行フロー
 
@@ -85,7 +170,7 @@ bitbank tax reconcile --format=json --machine
 ### Step 2: 残高突合で「取り込めているか」を先に見る
 
 ```bash
-bitbank tax reconcile --format=json --machine
+bitbank tax reconcile --profile=tax --format=json --machine
 ```
 
 `rows[].diagnosis` を読む。
@@ -122,13 +207,13 @@ bitbank tax reconcile --format=json --machine
 売買履歴を受け取ったら、まず残高突合をやり直して残差が消えるか見る。
 
 ```bash
-bitbank tax reconcile --brokerage-csv=/path/to/dealer_history.csv --format=json --machine
+bitbank tax reconcile --profile=tax --brokerage-csv=/path/to/dealer_history.csv --format=json --machine
 ```
 
 次に報告書と突合する。報告書はどちらか一方だけでも実行できる。
 
 ```bash
-bitbank tax verify-report --year=2026 \
+bitbank tax verify-report --year=2026 --profile=tax \
   --brokerage-csv=/path/to/dealer_history.csv \
   --csv=/path/to/annual_trade_report.csv \
   --margin-csv=/path/to/annual_margin_trade_report.csv \
@@ -196,7 +281,7 @@ bitbank tax verify-report --year=2026 \
 ### Step 6: 参考データを出す
 
 ```bash
-bitbank tax pnl --year=2026 --method=total-average --carryover=./carryover.json --attest --format=json --machine
+bitbank tax pnl --year=2026 --profile=tax --method=total-average --carryover=./carryover.json --attest --format=json --machine
 ```
 
 `--attest` は「**この銘柄を bitbank 口座の外で保有・売買していない**」という
