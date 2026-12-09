@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
 ### Security
 
 - `npm audit --audit-level=high`（`security.yml` の merge gate）で落ちていた high 3 件（`ws` と、それに依存する
