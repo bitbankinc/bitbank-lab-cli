@@ -6,7 +6,7 @@ import { EXIT } from "../../exit-codes.js";
 import { type GetPairs, resolveDryRunFee } from "../../fees.js";
 import { type PrivatePostOptions, privatePost } from "../../http-private-post.js";
 import { OrderInputBase, orderBody, orderHintArgs, refineOrderType } from "../../order-body.js";
-import { parseResponse } from "../../parse-response.js";
+import { parseOrderResponse } from "../../post-outcome.js";
 import type { DryRunData, Result } from "../../types.js";
 import { formatZodError } from "../../validators.js";
 import { OrderSchema } from "../shared-schemas.js";
@@ -68,5 +68,5 @@ export async function createOrder(
   }
 
   const result = await privatePost<unknown>("/user/spot/order", body, opts);
-  return parseResponse(result, OrderSchema);
+  return parseOrderResponse(result, OrderSchema);
 }

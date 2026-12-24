@@ -11,7 +11,7 @@ import {
   PositionSideSchema,
 } from "../../margin-operation.js";
 import { OrderInputBase, orderBody, orderHintArgs, refineOrderType } from "../../order-body.js";
-import { parseResponse } from "../../parse-response.js";
+import { parseOrderResponse } from "../../post-outcome.js";
 import type { DryRunData, Result } from "../../types.js";
 import { formatZodError } from "../../validators.js";
 import { OrderSchema } from "../shared-schemas.js";
@@ -83,5 +83,5 @@ export async function createMarginOrder(
   }
 
   const result = await privatePost<unknown>("/user/spot/order", body, opts);
-  return parseResponse(result, OrderSchema);
+  return parseOrderResponse(result, OrderSchema);
 }
