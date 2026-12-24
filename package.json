@@ -50,11 +50,6 @@
     "typescript": "^5.7.0",
     "vitest": "^4.1.12"
   },
-  "overrides": {
-    "engine.io-client": {
-      "ws": "^8.23.1"
-    }
-  },
   "engines": {
     "node": ">=22"
   },

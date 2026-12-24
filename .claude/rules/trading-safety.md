@@ -79,6 +79,18 @@ read-only profile → paper → dry-run → 本番という 1 本の運用手順
   `bitbank active-orders` / `bitbank trade-history` / `bitbank assets`
   などで実際の状態を確認すること
 
+### 結果が分からない発注の案内
+
+- `trade create-order` / `trade create-margin-order` は、注文が受理されたか分からない失敗のとき、
+  `error` の末尾に「出し直す前に active-orders / trade-history で確認する」案内を足す
+  （`cli/post-outcome.ts`）。対象は 5xx・タイムアウト・切断・読めない応答・`OUTCOME_UNKNOWN_CODES`・
+  成功応答のスキーマ検証失敗（`Invalid response`）
+- 60001 のように拒否が確定しているエラーには付けない（付けると案内が読み飛ばされるようになる）
+- 先頭の `<code>:` 形式と exit code は変えない
+- 取消（`cancel-order` / `cancel-orders`）と入金確認（`confirm-deposits` / `confirm-deposits-all`）には
+  付けない。もう一度送っても注文や入金が二重にならず、取消なら 50026（キャンセル済み）・
+  50027（約定済み）で結果が分かるため
+
 ## 実装チェックリスト（新規 trade コマンド追加時）
 
 1. `dry-run.ts` のドライラン表示を実装

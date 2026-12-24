@@ -14,6 +14,7 @@ import { schemaKey } from "../cli/commands/schema/types.js";
 import { CONFIRM_PHRASES } from "../cli/commands/trade/confirm-guard.js";
 import { ERROR_CODES, apiErrorExitCode, classifyHttpError } from "../cli/error-codes.js";
 import { EXIT } from "../cli/exit-codes.js";
+import { OUTCOME_UNKNOWN_CODES } from "../cli/post-outcome.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0";
@@ -79,11 +80,29 @@ export function buildToolCatalog() {
 // retry 指針をここで補う。ラベルは skills/_shared/references/error-catalog.md の表記と揃える。
 // 信用（50058〜50084）は POST でしか出ないため post 視点で書く: 一時制限（50059 / 50060）だけ
 // 時間を置けば通り得る。方向別の停止（50081〜50084）や審査未完了・可能額超過は再送しても直らない。
+// 70004〜70026 の停止・一時制限は解除されれば通り得るが、価格が動いているので再送はユーザーの判断で行う。
+// 受理の有無が分からないコード（OUTCOME_UNKNOWN_CODES）は、retry が GET 向けで、POST 向けは
+// buildApiCodes が `post: "abort_and_verify"` として足す。
+const SYSTEM_ERROR_HINT = "System error; contact bitbank support if it persists.";
 const GENERAL_RETRY: Record<number, { retry: string; hint: string }> = {
   10000: { retry: "no_retry", hint: "Malformed URL; fix the request." },
-  50003: { retry: "retry_after_long", hint: "Trading halted (maintenance); wait 5-15 min." },
-  50004: { retry: "retry_after_long", hint: "Auction (itayose) in progress; wait 5-15 min." },
+  10001: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  10003: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  10005: { retry: "retry_after_short", hint: "Timed out inside bitbank." },
+  10007: { retry: "retry_after_long", hint: "Maintenance; wait until it ends." },
+  10008: { retry: "retry_after_medium", hint: "Server busy; wait and reduce concurrency." },
+  50003: {
+    retry: "no_retry",
+    hint: "Account is restricted; waiting does not help. Stop and have the user contact bitbank support.",
+  },
+  50004: {
+    retry: "no_retry",
+    hint: "Account is provisional; waiting does not help. Stop until the user completes account registration.",
+  },
   50009: { retry: "no_retry", hint: "Order not found; re-fetch active-orders before retrying." },
+  50010: { retry: "no_retry", hint: "Order cannot be canceled; check its status with `order`." },
+  50026: { retry: "no_retry", hint: "Already canceled; nothing left to do." },
+  50027: { retry: "no_retry", hint: "Already executed; check trade-history." },
   50058: { retry: "no_retry", hint: "Margin trading not approved; apply/review on bitbank first." },
   50059: { retry: "retry_after_medium", hint: "Temporary restriction on new margin orders." },
   50060: { retry: "retry_after_medium", hint: "Temporary restriction on new margin orders." },
@@ -95,17 +114,70 @@ const GENERAL_RETRY: Record<number, { retry: string; hint: string }> = {
     retry: "no_retry",
     hint: "Exceeds position (open_amount - locked_amount); check margin-positions.",
   },
+  50075: { retry: "no_retry", hint: "Spot buy orders are unavailable; spot sell may still work." },
+  50076: { retry: "no_retry", hint: "Spot sell orders are unavailable; spot buy may still work." },
   50081: { retry: "no_retry", hint: "Margin sell-to-open halted for this direction." },
   50082: { retry: "no_retry", hint: "Margin sell-to-close halted for this direction." },
   50083: { retry: "no_retry", hint: "Margin buy-to-open halted for this direction." },
   50084: { retry: "no_retry", hint: "Margin buy-to-close halted for this direction." },
   60001: { retry: "no_retry", hint: "Insufficient balance; check assets and reduce amount." },
+  60002: {
+    retry: "no_retry",
+    hint: "Market buy amount is above the upper limit; reduce it (pairs market_max_amount).",
+  },
+  60003: {
+    retry: "no_retry",
+    hint: "Amount is above the upper limit; reduce it (pairs limit_max_amount / market_max_amount).",
+  },
+  60004: {
+    retry: "no_retry",
+    hint: "Amount is below the lower limit; increase it (pairs unit_amount, status min_amount).",
+  },
+  60005: { retry: "no_retry", hint: "Price is above the upper limit; lower it." },
+  60006: { retry: "no_retry", hint: "Price is below the lower limit; raise it." },
+  60011: {
+    retry: "no_retry",
+    hint: "More than 30 simultaneous open orders; wait for fills or cancel some (active-orders).",
+  },
+  60016: { retry: "no_retry", hint: "Trigger price is above the upper limit; lower it." },
+  60018: {
+    retry: "no_retry",
+    hint: "Trigger price would fire immediately; re-check ticker and set a price not yet reached.",
+  },
   60019: { retry: "no_retry", hint: "TakeProfit/StopLoss side must be the close direction." },
-  70001: { retry: "retry_after_short", hint: "System error; GET auto-retries, POST verify first." },
+  70001: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  70002: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  70003: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  70004: { retry: "retry_after_long", hint: "Trading suspended; check status before resending." },
+  70005: { retry: "retry_after_long", hint: "Buy orders suspended; sell may still work." },
+  70006: { retry: "retry_after_long", hint: "Sell orders suspended; buy may still work." },
+  70009: {
+    retry: "no_retry",
+    hint: "Market orders temporarily restricted; limit orders are accepted (ask the user before switching).",
+  },
+  70010: {
+    retry: "no_retry",
+    hint: "Minimum amount temporarily raised under load; check status min_amount, then increase the amount or wait.",
+  },
+  70011: { retry: "retry_after_medium", hint: "Requests congested; wait before resending." },
+  70012: { retry: "retry_after_short", hint: SYSTEM_ERROR_HINT },
+  70013: { retry: "retry_after_medium", hint: "Orders and cancels temporarily restricted." },
+  70017: { retry: "retry_after_long", hint: "Orders suspended on this pair (pairs stop_order)." },
+  70018: {
+    retry: "retry_after_long",
+    hint: "Orders and cancels suspended on this pair (pairs stop_order_and_cancel); open orders stay live.",
+  },
+  70019: { retry: "no_retry", hint: "Cancel already in progress; check the order with `order`." },
+  70020: { retry: "retry_after_long", hint: "Market orders suspended." },
   70021: {
     retry: "no_retry",
     hint: "Limit price exceeds the deviation threshold from the market; re-check ticker and move it closer.",
   },
+  70022: { retry: "retry_after_long", hint: "stop_limit orders suspended." },
+  70023: { retry: "retry_after_long", hint: "stop (market) orders suspended." },
+  70024: { retry: "retry_after_long", hint: "Margin long open orders suspended." },
+  70025: { retry: "retry_after_long", hint: "Margin short open orders suspended." },
+  70026: { retry: "retry_after_medium", hint: "Order acceptance temporarily restricted." },
 };
 
 function buildApiCodes() {
@@ -115,7 +187,8 @@ function buildApiCodes() {
       const exit_code = apiErrorExitCode(code);
       const category = EXIT_NAME[exit_code];
       const sub = category === "GENERAL" ? GENERAL_RETRY[code] : undefined;
-      return { code, message, category, exit_code, ...(sub ?? {}) };
+      const post = OUTCOME_UNKNOWN_CODES.has(code) ? { post: "abort_and_verify" } : {};
+      return { code, message, category, exit_code, ...(sub ?? {}), ...post };
     })
     .sort((a, b) => a.code - b.code);
 }
@@ -169,7 +242,7 @@ function buildCategories(apiCodes: ReturnType<typeof buildApiCodes>) {
       get: "retry_after_short",
       post: "abort_and_verify",
       agent_action:
-        "Catch-all: balance 60001, trading halted 50003/50004, order-not-found 50009 (order lookup is a pair × order_id composite key — 50009 also fires when the order exists but the pair is wrong, and for executed/cancelled orders older than 3 months per official docs; verify both the pair and the order's age against that retention period before concluding the order is gone), system 70001, HTTP 5xx, margin 50058-50062 / 50081-50084 / 60019 (POST only: 50059/50060 are temporary and may be retried after a wait; approval 50058, capacity 50061/50062 and per-direction halts 50081-50084 are not). apiErrorExitCode does not sub-classify these — branch on the leading code in the error string; each GENERAL api_codes entry carries a per-code `retry` label and `hint` (see skills/_shared/references/error-catalog.md). 5xx GET auto-retries up to 2x in http-core; POST never does.",
+        "Catch-all: balance 60001, account restricted 50003 / provisional 50004 (neither is fixed by waiting: contact support / complete registration), order-not-found 50009 (order lookup is a pair × order_id composite key — 50009 also fires when the order exists but the pair is wrong, and for executed/cancelled orders older than 3 months per official docs; verify both the pair and the order's age against that retention period before concluding the order is gone), already canceled/executed or not cancelable 50010/50026/50027, order limits 60002-60018, maintenance 10007 and trading halts/restrictions 70004-70026, system errors and timeout 10001/10003/10005/70001-70003/70012, HTTP 5xx, margin 50058-50062 / 50081-50084 / 60019 (POST only: 50059/50060 are temporary and may be retried after a wait; approval 50058, capacity 50061/50062 and per-direction halts 50081-50084 are not). apiErrorExitCode does not sub-classify these — branch on the leading code in the error string; each GENERAL api_codes entry carries a per-code `retry` label and `hint`, and codes that leave a POST outcome unknown also carry `post: abort_and_verify`, which overrides `retry` for trade commands (see skills/_shared/references/error-catalog.md). HTTP 5xx GET auto-retries up to 2x in http-core (API body codes are not auto-retried); POST never does.",
     },
     {
       category: "NETWORK",
@@ -198,7 +271,7 @@ export function buildErrorCatalog() {
       on_failure:
         "Failed commands return { success: false, error, exitCode } — there is no error.code field.",
       error_string:
-        "When an API body code is present, `error` is '<code>: <message>' (e.g. '60001: 残高不足'). Route on `exitCode` plus the leading numeric code; never parse the human-readable message text.",
+        "When an API body code is present, `error` is '<code>: <message>' (e.g. '60001: 残高不足'). When a trade create-order / create-margin-order failure leaves the outcome unknown, a note to verify before resending is appended at the end. Route on `exitCode` plus the leading numeric code; never parse the human-readable message text.",
       exit_code_field: "`exitCode` follows cli/exit-codes.ts (see exit_codes).",
     },
     exit_codes: { ...EXIT },

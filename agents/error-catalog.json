@@ -5,7 +5,7 @@
   "description": "Machine-readable error catalog for the bitbank CLI. Generated from cli/error-codes.ts (ERROR_CODES / apiErrorExitCode / classifyHttpError) + cli/exit-codes.ts. Maps API error codes to categories and aggregates retry guidance per category. Companion human doc: skills/_shared/references/error-catalog.md. Do not edit by hand.",
   "envelope": {
     "on_failure": "Failed commands return { success: false, error, exitCode } — there is no error.code field.",
-    "error_string": "When an API body code is present, `error` is '<code>: <message>' (e.g. '60001: 残高不足'). Route on `exitCode` plus the leading numeric code; never parse the human-readable message text.",
+    "error_string": "When an API body code is present, `error` is '<code>: <message>' (e.g. '60001: 残高不足'). When a trade create-order / create-margin-order failure leaves the outcome unknown, a note to verify before resending is appended at the end. Route on `exitCode` plus the leading numeric code; never parse the human-readable message text.",
     "exit_code_field": "`exitCode` follows cli/exit-codes.ts (see exit_codes)."
   },
   "exit_codes": {
@@ -29,6 +29,49 @@
       "exit_code": 1,
       "retry": "no_retry",
       "hint": "Malformed URL; fix the request."
+    },
+    {
+      "code": 10001,
+      "message": "システムエラー（続く場合は bitbank サポートへ問い合わせ）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 10003,
+      "message": "システムエラー（続く場合は bitbank サポートへ問い合わせ）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 10005,
+      "message": "bitbank 側で応答待ちがタイムアウト",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "Timed out inside bitbank.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 10007,
+      "message": "メンテナンスのため一時サービス停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Maintenance; wait until it ends."
+    },
+    {
+      "code": 10008,
+      "message": "サーバ混雑中（時間を置いて再試行）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_medium",
+      "hint": "Server busy; wait and reduce concurrency."
     },
     {
       "code": 10009,
@@ -104,19 +147,19 @@
     },
     {
       "code": 50003,
-      "message": "現在取引不可",
+      "message": "アカウントの利用が制限されています（bitbank サポートへ問い合わせ）",
       "category": "GENERAL",
       "exit_code": 1,
-      "retry": "retry_after_long",
-      "hint": "Trading halted (maintenance); wait 5-15 min."
+      "retry": "no_retry",
+      "hint": "Account is restricted; waiting does not help. Stop and have the user contact bitbank support."
     },
     {
       "code": 50004,
-      "message": "注文不可（板寄せ中）",
+      "message": "アカウントが仮登録の状態です（アカウント登録の完了後に再試行）",
       "category": "GENERAL",
       "exit_code": 1,
-      "retry": "retry_after_long",
-      "hint": "Auction (itayose) in progress; wait 5-15 min."
+      "retry": "no_retry",
+      "hint": "Account is provisional; waiting does not help. Stop until the user completes account registration."
     },
     {
       "code": 50009,
@@ -125,6 +168,30 @@
       "exit_code": 1,
       "retry": "no_retry",
       "hint": "Order not found; re-fetch active-orders before retrying."
+    },
+    {
+      "code": 50010,
+      "message": "キャンセルできない注文です",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Order cannot be canceled; check its status with `order`."
+    },
+    {
+      "code": 50026,
+      "message": "注文は既にキャンセル済みです",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Already canceled; nothing left to do."
+    },
+    {
+      "code": 50027,
+      "message": "注文は既に約定済みです",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Already executed; check trade-history."
     },
     {
       "code": 50058,
@@ -167,6 +234,22 @@
       "hint": "Exceeds position (open_amount - locked_amount); check margin-positions."
     },
     {
+      "code": 50075,
+      "message": "現物の買い注文は現在利用できません",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Spot buy orders are unavailable; spot sell may still work."
+    },
+    {
+      "code": 50076,
+      "message": "現物の売り注文は現在利用できません",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Spot sell orders are unavailable; spot buy may still work."
+    },
+    {
       "code": 50081,
       "message": "信用の売り新規注文が停止中",
       "category": "GENERAL",
@@ -207,6 +290,70 @@
       "hint": "Insufficient balance; check assets and reduce amount."
     },
     {
+      "code": 60002,
+      "message": "成行買い注文の数量が上限を超過",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Market buy amount is above the upper limit; reduce it (pairs market_max_amount)."
+    },
+    {
+      "code": 60003,
+      "message": "注文数量が上限を超過",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Amount is above the upper limit; reduce it (pairs limit_max_amount / market_max_amount)."
+    },
+    {
+      "code": 60004,
+      "message": "注文数量が下限を下回っています",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Amount is below the lower limit; increase it (pairs unit_amount, status min_amount)."
+    },
+    {
+      "code": 60005,
+      "message": "注文価格が上限を超過",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Price is above the upper limit; lower it."
+    },
+    {
+      "code": 60006,
+      "message": "注文価格が下限を下回っています",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Price is below the lower limit; raise it."
+    },
+    {
+      "code": 60011,
+      "message": "同時に出せる注文の件数（30 件）を超過",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "More than 30 simultaneous open orders; wait for fills or cancel some (active-orders)."
+    },
+    {
+      "code": 60016,
+      "message": "トリガー価格が上限を超過",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Trigger price is above the upper limit; lower it."
+    },
+    {
+      "code": 60018,
+      "message": "すぐに発動するトリガー価格は指定できません",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Trigger price would fire immediately; re-check ticker and set a price not yet reached."
+    },
+    {
       "code": 60019,
       "message": "TakeProfit / StopLoss の side は返済方向でなければならない",
       "category": "GENERAL",
@@ -220,7 +367,123 @@
       "category": "GENERAL",
       "exit_code": 1,
       "retry": "retry_after_short",
-      "hint": "System error; GET auto-retries, POST verify first."
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 70002,
+      "message": "システムエラー（続く場合は bitbank サポートへ問い合わせ）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 70003,
+      "message": "システムエラー（続く場合は bitbank サポートへ問い合わせ）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 70004,
+      "message": "取引停止中のため注文を受け付けていません",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Trading suspended; check status before resending."
+    },
+    {
+      "code": 70005,
+      "message": "買い注文が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Buy orders suspended; sell may still work."
+    },
+    {
+      "code": 70006,
+      "message": "売り注文が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Sell orders suspended; buy may still work."
+    },
+    {
+      "code": 70009,
+      "message": "成行注文を一時制限中（指値注文は利用可）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Market orders temporarily restricted; limit orders are accepted (ask the user before switching)."
+    },
+    {
+      "code": 70010,
+      "message": "システム高負荷のため、最小注文数量を一時的に引き上げ中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Minimum amount temporarily raised under load; check status min_amount, then increase the amount or wait."
+    },
+    {
+      "code": 70011,
+      "message": "リクエスト混雑中（時間を置いて再試行）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_medium",
+      "hint": "Requests congested; wait before resending."
+    },
+    {
+      "code": 70012,
+      "message": "システムエラー（続く場合は bitbank サポートへ問い合わせ）",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_short",
+      "hint": "System error; contact bitbank support if it persists.",
+      "post": "abort_and_verify"
+    },
+    {
+      "code": 70013,
+      "message": "システム高負荷のため、注文とキャンセルを一時制限中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_medium",
+      "hint": "Orders and cancels temporarily restricted."
+    },
+    {
+      "code": 70017,
+      "message": "指定したペアは注文停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Orders suspended on this pair (pairs stop_order)."
+    },
+    {
+      "code": 70018,
+      "message": "指定したペアは注文とキャンセルが停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Orders and cancels suspended on this pair (pairs stop_order_and_cancel); open orders stay live."
+    },
+    {
+      "code": 70019,
+      "message": "注文はキャンセル処理中です",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "no_retry",
+      "hint": "Cancel already in progress; check the order with `order`."
+    },
+    {
+      "code": 70020,
+      "message": "成行注文が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Market orders suspended."
     },
     {
       "code": 70021,
@@ -229,6 +492,46 @@
       "exit_code": 1,
       "retry": "no_retry",
       "hint": "Limit price exceeds the deviation threshold from the market; re-check ticker and move it closer."
+    },
+    {
+      "code": 70022,
+      "message": "逆指値の指値注文（stop_limit）が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "stop_limit orders suspended."
+    },
+    {
+      "code": 70023,
+      "message": "逆指値の成行注文（stop）が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "stop (market) orders suspended."
+    },
+    {
+      "code": 70024,
+      "message": "信用のロング新規建て注文が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Margin long open orders suspended."
+    },
+    {
+      "code": 70025,
+      "message": "信用のショート新規建て注文が停止中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_long",
+      "hint": "Margin short open orders suspended."
+    },
+    {
+      "code": 70026,
+      "message": "注文の受付を一時制限中",
+      "category": "GENERAL",
+      "exit_code": 1,
+      "retry": "retry_after_medium",
+      "hint": "Order acceptance temporarily restricted."
     }
   ],
   "categories": [
@@ -288,22 +591,59 @@
       "retryable": false,
       "api_codes": [
         10000,
+        10001,
+        10003,
+        10005,
+        10007,
+        10008,
         50003,
         50004,
         50009,
+        50010,
+        50026,
+        50027,
         50058,
         50059,
         50060,
         50061,
         50062,
+        50075,
+        50076,
         50081,
         50082,
         50083,
         50084,
         60001,
+        60002,
+        60003,
+        60004,
+        60005,
+        60006,
+        60011,
+        60016,
+        60018,
         60019,
         70001,
-        70021
+        70002,
+        70003,
+        70004,
+        70005,
+        70006,
+        70009,
+        70010,
+        70011,
+        70012,
+        70013,
+        70017,
+        70018,
+        70019,
+        70020,
+        70021,
+        70022,
+        70023,
+        70024,
+        70025,
+        70026
       ],
       "http_status": [
         "5xx",
@@ -311,7 +651,7 @@
       ],
       "get": "retry_after_short",
       "post": "abort_and_verify",
-      "agent_action": "Catch-all: balance 60001, trading halted 50003/50004, order-not-found 50009 (order lookup is a pair × order_id composite key — 50009 also fires when the order exists but the pair is wrong, and for executed/cancelled orders older than 3 months per official docs; verify both the pair and the order's age against that retention period before concluding the order is gone), system 70001, HTTP 5xx, margin 50058-50062 / 50081-50084 / 60019 (POST only: 50059/50060 are temporary and may be retried after a wait; approval 50058, capacity 50061/50062 and per-direction halts 50081-50084 are not). apiErrorExitCode does not sub-classify these — branch on the leading code in the error string; each GENERAL api_codes entry carries a per-code `retry` label and `hint` (see skills/_shared/references/error-catalog.md). 5xx GET auto-retries up to 2x in http-core; POST never does."
+      "agent_action": "Catch-all: balance 60001, account restricted 50003 / provisional 50004 (neither is fixed by waiting: contact support / complete registration), order-not-found 50009 (order lookup is a pair × order_id composite key — 50009 also fires when the order exists but the pair is wrong, and for executed/cancelled orders older than 3 months per official docs; verify both the pair and the order's age against that retention period before concluding the order is gone), already canceled/executed or not cancelable 50010/50026/50027, order limits 60002-60018, maintenance 10007 and trading halts/restrictions 70004-70026, system errors and timeout 10001/10003/10005/70001-70003/70012, HTTP 5xx, margin 50058-50062 / 50081-50084 / 60019 (POST only: 50059/50060 are temporary and may be retried after a wait; approval 50058, capacity 50061/50062 and per-direction halts 50081-50084 are not). apiErrorExitCode does not sub-classify these — branch on the leading code in the error string; each GENERAL api_codes entry carries a per-code `retry` label and `hint`, and codes that leave a POST outcome unknown also carry `post: abort_and_verify`, which overrides `retry` for trade commands (see skills/_shared/references/error-catalog.md). HTTP 5xx GET auto-retries up to 2x in http-core (API body codes are not auto-retried); POST never does."
     },
     {
       "category": "NETWORK",

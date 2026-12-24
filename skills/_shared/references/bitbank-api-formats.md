@@ -242,4 +242,5 @@ fallback 設計。Skill 側は stdout の JSONL を素直に `JSON.parse` して
 
 - **QUERY（読み取り）:** 10 calls/sec
 - **UPDATE（書き込み）:** 6 calls/sec
-- 超過すると `60001` エラー。1秒待ってリトライすればよい
+- 超過すると `10009` エラーか HTTP 429（`exitCode` は 3）。取得系は 30〜60 秒待って 1 回だけ再試行する。
+  `trade` は送り直さず、先に状態を確認する（[`error-catalog.md`](./error-catalog.md) の `rate_limit`）

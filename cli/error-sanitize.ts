@@ -3,7 +3,7 @@
 // messages before they reach stderr / JSON envelopes. Pure function; no I/O.
 import { escapeControlChars } from "./sanitize-control.js";
 
-const MAX_LENGTH = 500;
+export const MAX_ERROR_LENGTH = 500;
 const TRUNCATE_SUFFIX = "...[truncated]";
 
 // Absolute paths. Lookbehind `(?<![\w:/.~])` avoids matching URLs
@@ -53,11 +53,11 @@ function truncate(input: string, max: number): string {
   return input.slice(0, max - TRUNCATE_SUFFIX.length) + TRUNCATE_SUFFIX;
 }
 
-export function sanitizeErrorMessage(err: unknown): string {
+export function sanitizeErrorMessage(err: unknown, maxLength = MAX_ERROR_LENGTH): string {
   let msg = toErrorString(err);
   msg = escapeControlChars(msg);
   msg = shortenPaths(msg);
   msg = maskSecrets(msg);
-  msg = truncate(msg, MAX_LENGTH);
+  msg = truncate(msg, maxLength);
   return msg;
 }
