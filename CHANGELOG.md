@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-24
+
 ### Security
 
 - `semver` を 7.7.4 から 7.8.6 に更新し、`npm audit` の moderate 1 件（ReDoS、GHSA-rfgr-cjwv-66j6）を解消した。
